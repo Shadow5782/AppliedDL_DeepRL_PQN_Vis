@@ -1,0 +1,100 @@
+import torch
+import torch.optim as optim
+from torch.utils.tensorboard import SummaryWriter
+import yaml
+from datetime import datetime
+import os
+import shutil
+
+# Import other components
+import core.pqn as pqn
+import core.network as network
+import env
+
+
+CONFIG_PATH = "configs/PQN_config.yaml" 
+
+# Load Config File #
+####################
+
+with open(CONFIG_PATH, "r") as config_file:
+    config: dict = yaml.safe_load(config_file)
+
+if torch.cuda.is_available() and config["USE_CUDA"]:
+    device = torch.device("cuda")
+elif config["USE_CUDA"]:
+    print("USE_CUDA was set to true, but CUDA is not avilable. Using CPU instead.")
+    device = torch.device("CPU")
+else:
+    device = torch.device("CPU")
+
+if config["SEED"] is not None:
+    torch.manual_seed(config["SEED"])
+
+
+# Make Environment #
+####################
+
+environment = env.create_cartpole_env(config["NUM_ENVS"])
+# Get shape of observation space (Will only work for CartPole Env)
+num_obs = 4
+num_actions = 1
+
+
+# Make Q-Network #
+##################
+
+# Create Q-Network configuration
+qnet_config = network.QNet_Hyperparams(num_obs, num_actions, config["HIDDEN_SIZE"], config["NUM_LAYERS"], config["ACTIVATION"], config["LAYER_NORM"])
+# Create Q-Network
+q_network = network.QNetwork(qnet_config)
+# Move to GPU or CPU
+q_network = q_network.to(device)
+
+
+# Make DQN or PQN algorithm #
+#############################
+
+if config["ALGORITHM"] == "PQN":
+    algo_config = pqn.PQN_Hyperparams(config["TOTAL_TIMESTEPS"], config["NUM_EPOCHS"], config["NUM_MINIBATCHES"], config["NUM_ENVS"], config["NUM_STEPS"], config["LAMBDA"], config["EPS_START"], config["EPS_FINISH"], config["EPS_DECAY"])
+    learning_algorithm = pqn.PQN(q_network, environment, algo_config, device)
+else:
+    raise NotImplementedError("Other algorithms are not yet implemented.")
+
+
+# Prepare optimizer #
+#####################
+
+optimizer = optim.RAdam(q_network.parameters(), config["LEARNING_RATE"])
+optimizer.zero_grad()
+
+
+# Prepare tensorboard summary writer + Create output folders #
+##############################################################
+
+# Name of the run depends on config variable and current time
+run_name = f"{config['RUN_NAME']}_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}"
+
+# Create the tensorboard writer
+os.makedirs(f"runs", exist_ok=True)
+
+# Create a string for visualizing the hyperparameters
+hparams_string = ["| PARAMETER | VALUE |\n"]
+hparams_string.extend([f"|{key}|{value}|\n" for key, value in config.items()])
+
+# Create the tensorboard writer and add the hyperparameter text
+writer = SummaryWriter(f"runs/{run_name}")
+writer.add_text(
+    "Hyperparameters",
+    " ".join(hparams_string)
+)
+
+# Create folder for outputs and copy config to this folder
+os.makedirs(f"runs/{run_name}", exist_ok=True)
+shutil.copy(CONFIG_PATH, f"runs/{run_name}/{CONFIG_PATH.split('/')[-1]}")
+
+
+# Run training #
+################
+
+learning_algorithm.train(optimizer, writer)

@@ -5,6 +5,7 @@ from gymnasium.vector import VectorEnv
 def create_cartpole_env(num_envs: int = 1, render_env: bool = False) -> Env | VectorEnv:
     """
     Create the CartPole environment. If the environment should render the output, num_envs must be 1.
+    https://gymnasium.farama.org/environments/classic_control/cart_pole/
 
     Inputs:
     - int num_envs: Number of vectorized environments.
@@ -25,3 +26,5 @@ def create_cartpole_env(num_envs: int = 1, render_env: bool = False) -> Env | Ve
         env = gym.make_vec("CartPole-v1", num_envs=num_envs, vectorization_mode="vector_entry_point")
     else:
         raise Exception(f"Cartpole environment can't be run with the following configuration: num_envs = {num_envs}, render_env = {render_env}")
+
+    return env
