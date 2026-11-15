@@ -7,11 +7,11 @@ import time
 
 from dataclasses import dataclass
 
-from gymnasium.core import Env
 from gymnasium.vector import VectorEnv
 from torch.utils.tensorboard import SummaryWriter
 
 from core.network import QNetwork
+import core.env as env
 
 @dataclass
 class PQN_Hyperparams:
@@ -35,13 +35,14 @@ class PQN_Hyperparams:
 
 
 class PQN:
-    def __init__(self, network: QNetwork, envirnonment: Env | VectorEnv, pqn_hyperparams: PQN_Hyperparams, device: torch.device):
+    def __init__(self, network: QNetwork, environment: VectorEnv, pqn_hyperparams: PQN_Hyperparams, device: torch.device):
         """
         PQN algorithm with tensorboard writer. Training can be started via the PQN.train()-function.
+        Algorithm consists of Online-Sampling, lambda-returns, epsilon-greedy sampling, and gradient norm.
 
         Inputs:
         - QNetwork network: Model class of the Q-Network.
-        - Env | VectorEnv envirnonment: Gymnasium environment.
+        - VectorEnv environment: Gymnasium environment.
         - PQN_Hyperparams pqn_hyperparams: Dataclass with all PQN hyperparameters.
         - torch.device device: Device to use for training (CPU or CUDA).
 
@@ -52,10 +53,9 @@ class PQN:
         - CleanRL Implementation: https://github.com/vwxyzjn/cleanrl/blob/master/cleanrl/pqn.py
         - Implementation from the Paper: https://github.com/mttga/purejaxql/blob/main/purejaxql/pqn_craftax
         """
-
-        # Network, Environment, Environment Info
+        # Network, Environment
         self.network = network
-        self.environment = envirnonment
+        self.environment = environment
 
         # PQN Hyperparameters
         self.total_timesteps = pqn_hyperparams.total_timesteps
@@ -78,11 +78,12 @@ class PQN:
         self.device = device
 
         # Storage Variables
-        self.obs = torch.zeros((self.timesteps, self.num_envs, self.network.num_obs)).to(self.device)           # Store the observations
-        self.actions = torch.zeros((self.timesteps, self.num_envs)).to(self.device)                             # Store the actions
-        self.rewards = torch.zeros((self.timesteps, self.num_envs)).to(self.device)                             # Store the rewards
-        self.q_values = torch.zeros((self.timesteps, self.num_envs)).to(self.device)  # Store the q-values (Used in lambda-returns)
-        self.dones = torch.zeros((self.timesteps, self.num_envs)).to(self.device)                               # Store if the environment has reached a terminal state
+        self.obs = torch.zeros((self.timesteps, self.num_envs, self.network.num_obs), device=self.device)   # Store the observations
+        self.actions = torch.zeros((self.timesteps, self.num_envs), device=self.device)                     # Store the actions
+        self.rewards = torch.zeros((self.timesteps, self.num_envs), device=self.device)                     # Store the rewards
+        self.q_values = torch.zeros((self.timesteps, self.num_envs), device=self.device)                    # Store the q-values (Used in lambda-returns)
+        self.terminations = torch.zeros((self.timesteps, self.num_envs), device=self.device)                # 1 if the env terminated in this step (truncations excluded)
+        self.dones = torch.zeros((self.timesteps, self.num_envs), device=self.device)                       # Store if the environment has reached a terminal state
 
     def decay_epsilon(self):
         """
@@ -101,7 +102,8 @@ class PQN:
         - torch.utils.tensorboard.SummaryWriter writer: Tensorboard writer for logging the training (If None, no outputs are written to tensorboard).
         """
         for env_step in range(self.timesteps):  # In Paper: Loop in Algorithm 1 Line 4 
-            self.global_step += self.num_envs  # Advance number of explored states (Since env.reset has already looked at the first states)
+            # Advance number of explored states (Since env.reset has already looked at the first states)
+            self.global_step += self.num_envs
 
             # Store the explored states and terminal states
             self.obs[env_step] = self.next_obs
@@ -114,34 +116,37 @@ class PQN:
                 writer.add_scalar("Train/Epsilon", self.epsilon, self.global_step)
 
             # Get random actions
-            random_actions = torch.randint(0, self.network.num_actions, (self.num_envs,)).to(self.device)
+            random_actions = torch.randint(0, self.network.num_actions, (self.num_envs,), device=self.device)
 
             # Get Q-Values of the network (No gradients here, only exploration)
             with torch.no_grad():
                 current_q_values = self.network(self.next_obs)
             # Get actions under greedy policy
-            greedy_actions = torch.argmax(current_q_values, dim=1)
+            current_greedy_q_values, greedy_actions = current_q_values.max(dim=1)
             # Store the greedy q-values for lambda returns later
-            self.q_values[env_step] = current_q_values[torch.arange(self.num_envs), greedy_actions]
+            self.q_values[env_step] = current_greedy_q_values
 
             # Epsilon-greedy policy
-            explore_state = torch.rand((self.num_envs)).to(self.device) < self.epsilon
+            explore_state = torch.rand((self.num_envs,), device=self.device) < self.epsilon
             action = torch.where(explore_state, random_actions, greedy_actions)
             # Store explored actions
             self.actions[env_step] = action
 
             # Execute the selected actions (Also get environment statistics via infos variable)
             next_obs, reward, terminations, truncations, infos = self.environment.step(action.to("cpu").numpy())
-            
-            # Check for terminal states
-            next_done = np.logical_or(terminations, truncations)
 
             # Store rewards for the action
-            self.rewards[env_step] = torch.Tensor(reward).to(self.device)
+            self.rewards[env_step] = torch.as_tensor(reward, dtype=torch.float32, device=self.device)
 
-            # Temporary storage for observations and terminal states
-            self.next_obs = torch.Tensor(next_obs).to(self.device)
-            self.next_done = torch.Tensor(next_done).to(self.device)
+            # Check for terminal and truncated states
+            next_done = np.logical_or(terminations, truncations)
+
+            # Store terminated states
+            self.terminations[env_step] = torch.as_tensor(terminations, dtype=torch.float32, device=self.device)
+
+            # Temporary storage for observations and terminated and truncated states
+            self.next_obs = torch.as_tensor(next_obs, dtype=torch.float32, device=self.device)
+            self.next_done = torch.as_tensor(next_done, dtype=torch.float32, device=self.device)
 
             # If requested, write the per environment statistics to tensorboard (Episode Length and Return)
             if writer is not None:
@@ -161,28 +166,31 @@ class PQN:
 
         In Paper: Algorithm 1 Line 10.
         """
-        self.returns = torch.zeros_like(self.rewards).to(self.device)
+        self.returns = torch.zeros_like(self.rewards, device=self.device)
 
         for timestep in range(self.timesteps - 1, -1, -1): # In Paper: Recursive Loop described in Section 4
+            # Binary marker for terminations -> If the next state is terminal there is nothing to bootstrap -> Multiply by zero
+            # (Truncations are NOT terminal states, the agent could have continued)
+            marker_non_terminal_states = 1.0 - self.terminations[timestep]
+            
             # Case: Next timestep has not been explored -> Return in this timestep is the greedy prediction of the network
             if timestep == self.timesteps - 1:
                 # Get Q-Values for this unexplored state (Have not been collected during exploration)
                 with torch.no_grad():
                     current_q_values, _ = torch.max(self.network(self.next_obs), dim=-1)
                 
-                # Create a binary marker for terminal states -> If next state is terminal the return is the reward -> Multiply Q-Value by zero
-                marker_non_terminal_states = 1.0 - self.next_done
-                
                 # Calculate Lambda Return (No lambda here since R == Greedy Q-Value)
                 self.returns[timestep] = self.rewards[timestep] + self.gamma * (current_q_values * marker_non_terminal_states)
             
             # Case: Next timestep has been explored -> Return was calculated in the previous run through this loop
             else:
-                # Create a binary marker for terminal states -> If next state is terminal the return is the reward -> Multiply next Return and Q-Value by zero
-                marker_non_terminal_states = 1.0 - self.dones[timestep + 1]
+                # Binary marker for episode continuation -> If the episode ended in this step, the next timestep belongs to a new episode
+                # -> Do not use the return of the next timestep (lambda becomes zero, only the Q-Value of the final state is used)
+                marker_episode_continues = 1.0 - self.dones[timestep + 1]
+                effective_lambda = self.lambda_return * marker_episode_continues
                 
                 # Calculate Lambda Return
-                self.returns[timestep] = self.rewards[timestep] + self.gamma * ((self.lambda_return * self.returns[timestep + 1] + (1 - self.lambda_return) * self.q_values[timestep + 1]) * marker_non_terminal_states)
+                self.returns[timestep] = self.rewards[timestep] + self.gamma * ((effective_lambda * self.returns[timestep + 1] + (1 - effective_lambda) * self.q_values[timestep + 1]) * marker_non_terminal_states)
 
     def train_one_episode(self, optimizer: optim.Optimizer, scheduler: optim.lr_scheduler.LRScheduler, writer: SummaryWriter = None):
         """
@@ -202,8 +210,9 @@ class PQN:
         batch_returns =  self.returns.flatten()
 
         # Get a list of the indices of all (state, action, return) elements
-        element_indices = np.arange(self.num_envs * self.timesteps)
-        
+        # Skip the ignored reset steps (Autoreset of the environment): Their action had no effect and their target is meaningless
+        element_indices = np.nonzero(self.dones.flatten().cpu().numpy() == 0)[0]
+
         for epoch in range(self.num_epochs):  # In Paper: Loop in Algorithm 1 Line 11
             # Shuffle the list of indices to get a random selection
             np.random.shuffle(element_indices)
@@ -212,11 +221,16 @@ class PQN:
                 # Select the indices of the batch of elements 
                 minibatch_indices = element_indices[minibatch_index * self.minibatch_size:(minibatch_index + 1) * self.minibatch_size]
 
+                # Fewer valid elements than num_envs * timesteps, since ghost steps from truncated episodes are removed -> the last minibatches can be empty
+                if len(minibatch_indices) == 0:
+                    print("Last minibatch was skipped.")
+                    continue
+
                 # Forward pass through Q-Network
                 predicted_q_values: torch.Tensor = self.network(batch_obs[minibatch_indices])
 
                 # Only select the Q-values to the actions we have explored in this state
-                predicted_q_values_to_actions = predicted_q_values.gather(1, batch_actions[minibatch_indices].unsqueeze(-1).long()).squeeze()
+                predicted_q_values_to_actions = predicted_q_values.gather(1, batch_actions[minibatch_indices].unsqueeze(-1).long()).squeeze(-1)
 
                 # Calculate the Loss (Mean Squared Error)
                 loss = F.mse_loss(batch_returns[minibatch_indices], predicted_q_values_to_actions)
@@ -265,20 +279,21 @@ class PQN:
         # Lists to store each return and episode length
         returns, lengths = [], []
 
-        # Reset the environment
-        test_obs, _ = self.environment.reset()
+        # Prepare a new enviornment to run testing in (Don't disturb the training environment)
+        test_environment = env.create_cartpole_env(self.num_envs)
+        test_obs, _ = test_environment.reset()
 
         # Loop until quota is reached
         while (test_done < test_quota).any():
             # Turn observation into tensor for inference
-            test_obs = torch.Tensor(test_obs).to(self.device)
+            test_obs = torch.as_tensor(test_obs, device=self.device)
 
             # Run inference without gradient calculation
             with torch.no_grad():
                 test_actions = torch.argmax(self.network(test_obs), dim=1)
 
             # Next step in environment + Get info if episodes have finished
-            test_obs, _, _, _, infos = self.environment.step(test_actions.cpu().numpy())
+            test_obs, _, _, _, infos = test_environment.step(test_actions.cpu().numpy())
 
             # Depending on the number of environments, the info structure is different
             if self.num_envs == 1:
@@ -304,14 +319,11 @@ class PQN:
         else:
             print(f"Test: Mean Episodic Return {returns.mean()},\n Std Episodic Return {returns.std()},\n Mean Episodic Length {lengths.mean()},\n Num Test Episodes {len(returns)}")
 
-        # Prepare for next exploration iteration
-        # Set network back in train mode
+        # Close test environment
+        test_environment.close()
+
+        # Set network back in train mode to prepare for next exploration iteration
         self.network.train()
-        # Reset the environment
-        next_obs, _ = self.environment.reset()
-        # Temporary storage for observations and terminal states
-        self.next_obs = torch.Tensor(next_obs).to(self.device)
-        self.next_done = torch.zeros(self.num_envs).to(self.device)
     
     def train(self, optimizer: optim.Optimizer, scheduler: optim.lr_scheduler.LRScheduler, test_model: bool = True, writer: SummaryWriter = None):
         """
@@ -335,18 +347,14 @@ class PQN:
         self.episode = 1  # Current Episode Counter
         self.epsilon = self.epsilon_start
         # Temporary storage for observations and terminal states
-        self.next_obs = torch.Tensor(next_obs).to(self.device)
-        self.next_done = torch.zeros(self.num_envs).to(self.device)
+        self.next_obs = torch.as_tensor(next_obs, device=self.device)
+        self.next_done = torch.zeros(self.num_envs, device=self.device)
 
         # Counter variables for measuring steps per second, if writer is used
         if writer is not None:
             self.full_runtime = 0
 
-        while True:  # In Paper: Loop in Algorithm 1 Line 3
-            # Check if number of timesteps is reached
-            if self.global_step >= self.total_timesteps:
-                break
-
+        while self.global_step < self.total_timesteps:  # In Paper: Loop in Algorithm 1 Line 3
             print(f"Episode: {self.episode}")
             
             # Counter variables for measuring steps per second, if writer is used

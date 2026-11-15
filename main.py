@@ -9,8 +9,9 @@ import numpy as np
 
 # Import other components
 import core.pqn as pqn
+import core.dqn as dqn
 import core.network as network
-import env
+import core.env as env
 
 
 CONFIG_PATH = "configs/PQN_config.yaml" 
@@ -62,8 +63,11 @@ q_network = q_network.to(device)
 #############################
 
 if config["ALGORITHM"] == "PQN":
-    algo_config = pqn.PQN_Hyperparams(config["TOTAL_TIMESTEPS"], config["NUM_EPOCHS"], config["NUM_MINIBATCHES"], config["NUM_ENVS"], config["NUM_STEPS"], config["LAMBDA"], config["EPS_START"], config["EPS_FINISH"], config["EPS_DECAY"], config["GAMMA"], config["MAX_GRADIENT_NORM"], config["WRITE_PER_ENV_STATISTICS"], config["NUM_TEST_EPISODES"], config["TEST_FREQUENCY"])
-    learning_algorithm = pqn.PQN(q_network, environment, algo_config, device)
+    pqn_algo_config = pqn.PQN_Hyperparams(config["TOTAL_TIMESTEPS"], config["NUM_EPOCHS"], config["NUM_MINIBATCHES"], config["NUM_ENVS"], config["NUM_STEPS"], config["LAMBDA"], config["EPS_START"], config["EPS_FINISH"], config["EPS_DECAY"], config["GAMMA"], config["MAX_GRADIENT_NORM"], config["WRITE_PER_ENV_STATISTICS"], config["NUM_TEST_EPISODES"], config["TEST_FREQUENCY"])
+    learning_algorithm = pqn.PQN(q_network, environment, pqn_algo_config, device)
+elif config["ALGORITHM"] == "DQN":
+    dqn_algo_config = dqn.DQN_Hyperparams(config["TOTAL_TIMESTEPS"], config["BATCH_SIZE"], config["REPLAY_BUFFER_SIZE"], config["NUM_ENVS"], config["UPDATE_FREQUENCY"], config["NUM_WARMUP_SAMPLES"], config["TARGET_NETWORK_UPDATE_FREQUENCY"], config["TAU"], config["EPS_START"], config["EPS_FINISH"], config["EPS_DECAY"], config["GAMMA"], config["MAX_GRADIENT_NORM"], config["WRITE_PER_ENV_STATISTICS"], config["NUM_TEST_EPISODES"], config["TEST_FREQUENCY"])
+    learning_algorithm = dqn.DQN(q_network, environment, dqn_algo_config, device)
 else:
     raise NotImplementedError("Other algorithms are not yet implemented.")
 
@@ -80,8 +84,8 @@ scheduler = optim.lr_scheduler.LinearLR(optimizer, start_factor=1.0, end_factor=
 # Prepare tensorboard summary writer + Create output folders #
 ##############################################################
 
-# Name of the run depends on config variable and current time
-run_name = f"{config['RUN_NAME']}_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}"
+# Name of the run depends on config variable, algorithm, vectorized or not, and current time
+run_name = f"{config['RUN_NAME']}_{config['ALGORITHM']}_{'VEC_' if config['NUM_ENVS'] > 1 else ''}{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}"
 
 # Create the tensorboard writer
 os.makedirs(f"runs", exist_ok=True)

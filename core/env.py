@@ -20,9 +20,7 @@ def create_cartpole_env(num_envs: int = 1, render_env: bool = False, normalized:
         raise Exception("Cartpole environment can't be run in render mode with more than one envs.")
     elif render_env and num_envs == 1:
         env = gym.make("CartPole-v1", render_mode="human")
-    elif num_envs == 1:
-        env = gym.make("CartPole-v1")
-    elif num_envs > 1:
+    elif num_envs >= 1:
         # Use the fast vectorized implementation (not "sync")
         env = gym.make_vec("CartPole-v1", num_envs=num_envs, vectorization_mode="vector_entry_point")
     else:
@@ -30,16 +28,9 @@ def create_cartpole_env(num_envs: int = 1, render_env: bool = False, normalized:
 
     # If requested, normalize the observations
     if normalized:
-        if num_envs > 1:
-            env = gym.wrappers.vector.NormalizeObservation(env)
-        else:
-            env = gym.wrappers.NormalizeObservation(env)
+        env = gym.wrappers.vector.NormalizeObservation(env)
 
     # Add statistics tracker to environment
-    if num_envs > 1:
-        env = gym.wrappers.vector.RecordEpisodeStatistics(env)
-    else:
-        env = gym.wrappers.RecordEpisodeStatistics(env)
-    
+    env = gym.wrappers.vector.RecordEpisodeStatistics(env)
 
     return env
