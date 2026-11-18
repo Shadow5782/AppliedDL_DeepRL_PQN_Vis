@@ -16,21 +16,21 @@ class QNet_Hyperparams:
 
 
 class QNetwork(nn.Module):
+    """
+    Create Q-Network based on configuration. num_obs defines the number of inputs, while num_actions defines the number of outputs.
+    The model consists of num_layers hidden layers with the size hidden_size. An output layer with num_actions neurons is also defined.
+    Thus the model has num_layers + 1 layers. The structure is as follows: Linear -> LayerNorm (if use_layernorm is true) -> Activation.
+    Currently "relu", "tanh", "gelu" are supported.
+
+    Inputs:
+    - QNet_Hyperparams network_config: Config class with all configuration parameters.
+
+    Outputs:
+    - QNetwork: Class of Q-Network.
+
+    """
+    
     def __init__(self, network_config: QNet_Hyperparams):
-        """
-        Create Q-Network based on configuration. num_obs defines the number of inputs, while num_actions defines the number of outputs.
-        The model consists of num_layers hidden layers with the size hidden_size. An output layer with num_actions neurons is also defined.
-        Thus the model has num_layers + 1 layers. The structure is as follows: Linear -> LayerNorm (if use_layernorm is true) -> Activation.
-        Currently "relu", "tanh", "gelu" are supported.
-
-        Inputs:
-        - QNet_Hyperparams network_config: Config class with all configuration parameters.
-
-        Outputs:
-        - QNetwork: Class of Q-Network.
-
-        """
-
         super(QNetwork, self).__init__()
 
         # Translate Q-Network hyperparameters to class variables

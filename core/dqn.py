@@ -11,6 +11,7 @@ from gymnasium.vector import VectorEnv
 from torch.utils.tensorboard import SummaryWriter
 
 from core.network import QNetwork, QNet_Hyperparams
+from core.data_logger import DataLogger
 import core.env as env
 
 
@@ -50,18 +51,19 @@ class ReplayBufferSamples:
 
 
 class Replay_Buffer:
+    """
+    Create a FIFO replay buffer, which can be sampled at random. 
+
+    Inputs:
+    - int buffer_size: Maximum number of elements in the buffer before the first one is overwritten.
+    - int obs_space_size: Size of one observation space.
+    - torch.device device: Device on which the buffer should be storing the elements (CPU or CUDA). 
+
+    Outputs:
+    - Replay_Buffer: Class for the Replay Buffer.
+    """
+
     def __init__(self, buffer_size: int, obs_space_size: int, device: torch.device):
-        """
-        Create a FIFO replay buffer, which can be sampled at random. 
-
-        Inputs:
-        - int buffer_size: Maximum number of elements in the buffer before the first one is overwritten.
-        - int obs_space_size: Size of one observation space.
-        - torch.device device: Device on which the buffer should be storing the elements (CPU or CUDA). 
-
-        Outputs:
-        - Replay_Buffer: Class for the Replay Buffer.
-        """
         self.buffer_size = buffer_size
         self.obs_space_size = obs_space_size
         self.device = device
@@ -140,23 +142,24 @@ class Replay_Buffer:
 
 
 class DQN:
+    """
+    DQN algorithm with tensorboard or datalogger writer. Training can be started via the DQN.train()-function.
+    Algorithm consists of Experience Replay with a Replay Buffer, a Target Network, epsilon-greedy sampling, and gradient norm.
+
+    Inputs:
+    - QNetwork network: Model class of the Q-Network.
+    - VectorEnv environment: Gymnasium environment.
+    - DQN_Hyperparams dqn_hyperparams: Dataclass with all DQN hyperparameters.
+    - torch.device device: Device to use for training (CPU or CUDA).
+
+    Outputs:
+    - DQN: Class of DQN algorithm.
+
+    Based on:
+    - CleanRL Implementation: https://github.com/vwxyzjn/cleanrl/blob/master/cleanrl/dqn.py
+    """
+
     def __init__(self, network: QNetwork, environment: VectorEnv, dqn_hyperparams: DQN_Hyperparams, device: torch.device):
-        """
-        DQN algorithm with tensorboard writer. Training can be started via the DQN.train()-function.
-        Algorithm consists of Experience Replay with a Replay Buffer, a Target Network, epsilon-greedy sampling, and gradient norm.
-
-        Inputs:
-        - QNetwork network: Model class of the Q-Network.
-        - VectorEnv environment: Gymnasium environment.
-        - DQN_Hyperparams dqn_hyperparams: Dataclass with all DQN hyperparameters.
-        - torch.device device: Device to use for training (CPU or CUDA).
-
-        Outputs:
-        - DQN: Class of DQN algorithm.
-
-        Based on:
-        - CleanRL Implementation: https://github.com/vwxyzjn/cleanrl/blob/master/cleanrl/dqn.py
-        """
         # Network, Environment
         self.network = network
         self.environment = environment
@@ -209,12 +212,13 @@ class DQN:
         """
         self.epsilon = max(self.epsilon_end, self.epsilon_start - ((self.epsilon_start - self.epsilon_end) / (self.epsilon_decay * self.total_timesteps)) * self.global_step)
 
-    def environment_step(self, writer: SummaryWriter = None):
+    def environment_step(self, writer: SummaryWriter | DataLogger = None):
         """
         Explore the environment (In Parallel) and fill the replay buffer. Use epsilon-greedy policy (Off-Policy).
 
         Inputs:
-        - torch.utils.tensorboard.SummaryWriter writer: Tensorboard writer for logging the training (If None, no outputs are written to tensorboard).
+        - torch.utils.tensorboard.SummaryWriter | Datalogger writer: Tensorboard writer or Custom Datalogger 
+            for logging the training (If None, no outputs are written).
         """
         # Advance number of explored states (Since env.reset has already looked at the first states)
         self.global_step += self.num_envs
@@ -251,7 +255,7 @@ class DQN:
         self.previous_done = np.logical_or(terminations, truncations)
 
         # If requested, write the per environment statistics to tensorboard (Episode Length and Return)
-        if writer is not None:
+        if writer is not None and isinstance(writer, SummaryWriter):
             if self.write_per_env_statistics and "episode" in infos:
                 if self.num_envs == 1:
                     writer.add_scalar("Environment/Env0 Episodic Return", infos["episode"]["r"], self.global_step)
@@ -262,14 +266,15 @@ class DQN:
                             writer.add_scalar(f"Environment/Env{i} Episodic Return", infos["episode"]["r"][i], self.global_step)
                             writer.add_scalar(f"Environment/Env{i} Episodic Length", infos["episode"]["l"][i], self.global_step)
 
-    def update_step(self, optimizer: optim.Optimizer, scheduler: optim.lr_scheduler.LRScheduler, writer: SummaryWriter = None):
+    def update_step(self, optimizer: optim.Optimizer, scheduler: optim.lr_scheduler.LRScheduler, writer: SummaryWriter | DataLogger = None):
         """
         Update the Q-Network with one batch of elements.
 
         Inputs:
         - torch.optim.Optimizer optimizer: Optimizer class for training the Q-Network.
         - torch.optim.lr_scheduler.LRScheduler scheduler: Learning rate scheduler for optimizer
-        - torch.utils.tensorboard.SummaryWriter writer: Tensorboard writer for logging the training (If None, no outputs are written to tensorboard).
+        - torch.utils.tensorboard.SummaryWriter | DataLogger writer: Tensorboard writer or Custom Datalogger for 
+            logging the training (If None, no outputs are written).
         """
         # Sample batch of data from the replay buffer
         batch = self.replay_buffer.sample(self.batch_size)
@@ -306,11 +311,20 @@ class DQN:
         # Remove the gradients for next update
         optimizer.zero_grad()
 
-        # If requested, write last loss, last mean Q-values, and steps per second to tensorboard
+        # If requested, track the number of updates
+        if isinstance(writer, DataLogger):
+            writer.track_number_of_updates()
+
+        # If requested, write last loss, last mean Q-values, and steps per second to tensorboard or datalogger
         if writer is not None:
-            writer.add_scalar("Train/Loss", loss.item(), self.global_step)
-            writer.add_scalar("Train/Mean Q Values", predicted_q_values_to_actions.mean().item(), self.global_step)
-            writer.add_scalar("Train/Steps per Second", self.global_step / (self.full_runtime + (time.time() - self.start_time)), self.global_step)
+            if isinstance(writer, SummaryWriter):
+                writer.add_scalar("Train/Loss", loss.item(), self.global_step)
+                writer.add_scalar("Train/Mean Q Values", predicted_q_values_to_actions.mean().item(), self.global_step)
+                writer.add_scalar("Train/Steps per Second", self.global_step / (self.full_runtime + (time.time() - self.start_time)), self.global_step)
+            elif isinstance(writer, DataLogger):
+                writer.track_mean_loss(loss.item(), self.global_step)
+                writer.track_mean_q_values(predicted_q_values_to_actions.mean().item(), self.global_step)
+                writer.track_states_per_second(self.global_step / (self.full_runtime + (time.time() - self.start_time)), self.global_step)
 
     def update_target_network(self):
         """
@@ -321,13 +335,14 @@ class DQN:
             # Update the target network parameter with exponential averaging
             target_network_param.data.copy_(self.tau * q_network_param.data + (1.0 - self.tau) * target_network_param.data)
 
-    def test_model(self,  writer: SummaryWriter = None):
+    def test_model(self,  writer: SummaryWriter | DataLogger = None):
         """
         Test how a greedy agent would perform with the current Q-Network. Does self.num_test_episodes episodes and
-        logs the returns and episode lengths. Results are either send to tensorboard or printed to console.
+        logs the returns and episode lengths. Results are either send to tensorboard, datalogger, or printed to console.
 
         Inputs:
-        - torch.utils.tensorboard.SummaryWriter writer: Tensorboard writer for logging the training (If None, outputs are written to console).
+        - torch.utils.tensorboard.SummaryWriter | DataLogger writer: Tensorboard writer or Custom Datalogger for 
+            logging the training (If None, outputs are written to console).
         """
         # Set network into evaluation mode
         self.network.eval()
@@ -344,7 +359,7 @@ class DQN:
         returns, lengths = [], []
 
         # Prepare a new enviornment to run testing in (Don't disturb the training environment)
-        test_environment = env.create_cartpole_env(self.num_envs)
+        test_environment, _, _ = env.create_cartpole_env(self.num_envs)
         test_obs, _ = test_environment.reset()
 
         # Loop until quota is reached
@@ -374,12 +389,16 @@ class DQN:
 
         returns, lengths = np.asarray(returns), np.asarray(lengths)
 
-        # If requested, write test results to tensorboard
+        # If requested, write test results to tensorboard or datalogger
         if writer is not None:
-            writer.add_scalar("Test/Mean Episodic Return", returns.mean(), self.global_step)
-            writer.add_scalar("Test/Std Episodic Return", returns.std(), self.global_step)
-            writer.add_scalar("Test/Mean Episodic Length", lengths.mean(), self.global_step)
-            writer.add_scalar("Test/Num Test Episodes", len(returns), self.global_step)
+            if isinstance(writer, SummaryWriter):
+                writer.add_scalar("Test/Mean Episodic Return", returns.mean(), self.global_step)
+                writer.add_scalar("Test/Std Episodic Return", returns.std(), self.global_step)
+                writer.add_scalar("Test/Mean Episodic Length", lengths.mean(), self.global_step)
+                writer.add_scalar("Test/Num Test Episodes", len(returns), self.global_step)
+            elif isinstance(writer, DataLogger):
+                writer.track_test_mean_episode_length(lengths.mean(), self.global_step)
+                writer.track_test_mean_episode_return(returns.mean(), self.global_step)
         else:
             print(f"Test: Mean Episodic Return {returns.mean()},\n Std Episodic Return {returns.std()},\n Mean Episodic Length {lengths.mean()},\n Num Test Episodes {len(returns)}")
 
@@ -389,7 +408,7 @@ class DQN:
         # Set network back in train mode to prepare for next exploration iteration
         self.network.train()
 
-    def train(self, optimizer: optim.Optimizer, scheduler: optim.lr_scheduler.LRScheduler, test_model: bool = True, writer: SummaryWriter = None):
+    def train(self, optimizer: optim.Optimizer, scheduler: optim.lr_scheduler.LRScheduler, test_model: bool = True, writer: SummaryWriter | DataLogger = None):
         """
         Train the Q-Network with DQN until self.total_timesteps states have been explored in the environment(s).
 
@@ -397,7 +416,8 @@ class DQN:
         - torch.optim.Optimizer optimizer: Optimizer class for training the Q-Network.
         - torch.optim.lr_scheduler.LRScheduler scheduler: Learning rate scheduler for optimizer
         - bool test_model: If true, after every episode the model is tested.
-        - torch.utils.tensorboard.SummaryWriter writer: Tensorboard writer for logging the training (If None, no outputs are written to tensorboard).
+        - torch.utils.tensorboard.SummaryWriter | Datalogger writer: Tensorboard writer or Custom Datalogger 
+            for logging the training (If None, no outputs are written).
         """
         # Reset the environment
         next_obs, _ = self.environment.reset()
