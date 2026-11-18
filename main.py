@@ -7,6 +7,7 @@ import os
 import shutil
 import numpy as np
 import time
+import argparse
 
 # Import other components
 import core.pqn as pqn
@@ -16,7 +17,13 @@ import core.env as env
 from core.data_logger import DataLogger, average_runs
 from core.memory_tracker import PeakMemoryTracker
 
+# Default Config Path
 CONFIG_PATH = "configs/PQN_config.yaml" 
+
+# Parser for cli arguments
+parser = argparse.ArgumentParser()
+parser.add_argument("-c", "--config", type=str, default=CONFIG_PATH, help="Config File Path")
+
 
 def training_main(config_path: str):
 
@@ -135,8 +142,8 @@ def training_main(config_path: str):
             learning_algorithm.train(optimizer, scheduler, config["USE_TESTING"], writer)
         
 
-        # Save results and Close Program #
-        ##################################
+        # Save results and Close Env #
+        ##############################
 
         # Save checkpoint
         torch.save(q_network.to("cpu").state_dict(), f"runs/{run_name}/q_network.pt")
@@ -160,4 +167,7 @@ def training_main(config_path: str):
         shutil.copy(CONFIG_PATH, f"vis_data/{config['RUN_NAME']}/{CONFIG_PATH.split('/')[-1]}")
 
 if __name__ == "__main__":
-    training_main(CONFIG_PATH)
+    # Get arguments from cli
+    args = parser.parse_args()
+    # Start function with config
+    training_main(args.config)

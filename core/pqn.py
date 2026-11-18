@@ -18,7 +18,7 @@ import core.env as env
 @dataclass
 class PQN_Hyperparams:
     """
-    Store all hyperparameters of a PQN algorithm execution
+    Store all hyperparameters of a PQN algorithm execution.
     """
     total_timesteps: int            # Total number of steps to take in the simulation
     num_epochs: int                 # Number of epochs over one set of expolrations (In Paper: number of epochs)

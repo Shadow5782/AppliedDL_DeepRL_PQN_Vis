@@ -397,8 +397,8 @@ class DQN:
                 writer.add_scalar("Test/Mean Episodic Length", lengths.mean(), self.global_step)
                 writer.add_scalar("Test/Num Test Episodes", len(returns), self.global_step)
             elif isinstance(writer, DataLogger):
-                writer.track_test_mean_episode_length(lengths.mean(), self.global_step)
-                writer.track_test_mean_episode_return(returns.mean(), self.global_step)
+                writer.track_test_mean_episode_length(lengths.mean().item(), self.global_step)
+                writer.track_test_mean_episode_return(returns.mean().item(), self.global_step)
         else:
             print(f"Test: Mean Episodic Return {returns.mean()},\n Std Episodic Return {returns.std()},\n Mean Episodic Length {lengths.mean()},\n Num Test Episodes {len(returns)}")
 
