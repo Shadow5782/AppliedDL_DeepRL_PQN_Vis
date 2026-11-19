@@ -36,7 +36,7 @@ class DataLogger:
     def track_mean_loss(self, value: float, step: int):
         self.mean_loss.append([step, value])
 
-    def track_test_mean_episode_length(self, value: int, step: int):
+    def track_test_mean_episode_length(self, value: float, step: int):
         self.test_mean_episode_length.append([value, step])
 
     def track_test_mean_episode_return(self, value: float, step: int):
