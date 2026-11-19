@@ -3,13 +3,17 @@ import torch.nn as nn
 import torch.optim as optim
 import torch.nn.functional as F
 import numpy as np
-import time
 
 from dataclasses import dataclass
 
-from core.network import QNetwork, QNet_Hyperparams
-from core.memory_tracker import PeakMemoryTracker
-import core.env as env
+# Handle component imports relative to the execution context
+if not __name__ == "__main__":
+    from core.network import QNetwork, QNet_Hyperparams
+    import core.env as env
+else:
+    from network import QNetwork, QNet_Hyperparams
+    import env
+
 
 @dataclass
 class Exploration_Datablock:
@@ -41,11 +45,30 @@ class LambdaReturn_Datablock:
 
 
 @dataclass
-class Training_Datablock:
+class TrainingEpoch_Datablock:
+    """
+    Datablock sent to the visualization of before one training epoch is run.
+    """
+    observation_list: torch.Tensor                  # Flattended list of all states, Shape: (num_states, 4)
+    rendered_observations_list: np.ndarray          # Flattended list of all states rendered as rgb arrays: (num_states, 600, 400, 3)
+    actions_list: torch.Tensor                      # Flattended list of all actions, Shape: (num_states)
+    returns_list: torch.Tensor                      # Flattended list of all returns, Shape: (num_states)
+    batch_indices: np.ndarray                       # List of indices in which order the states are put into the minibatches, Shape: (num_states - n)
+                                                    # Important: This list can be n elements shorter, since terminal states are excluded from training
+    current_epoch: int                              # Index of current epoch (starts at 0)
+
+
+@dataclass
+class TrainingIteration_Datablock:
     """
     Datablock sent to the visualization of a live training step.
     """
-    # TODO
+    batch_states: torch.Tensor                      # List of states for the current batch (Can be n elements shorter, See above), Shape (BatchSize - n, 4)
+    batch_actions: torch.Tensor                     # List of actions for the current batch, Shape (BatchSize - n, 4)
+    batch_returns: torch.Tensor                     # List of returns for the current batch, Shape (BatchSize - n, 4)
+    batch_q_values: torch.Tensor                    # List of q-values for the current batch, Shape (BatchSize - n, 2)
+    batch_selected_q_values: torch.Tensor           # List of q-values corresponding to the actions for the current batch, Shape (BatchSize - n)
+    loss: float                                     # MSE loss for the current batch
 
 
 class Vis_PQN:
@@ -101,9 +124,11 @@ class Vis_PQN:
         self.actions = torch.zeros((self.timesteps, self.num_envs), device=self.device)                     # Store the actions
         self.rewards = torch.zeros((self.timesteps, self.num_envs), device=self.device)                     # Store the rewards
         self.q_values = torch.zeros((self.timesteps, self.num_envs), device=self.device)                    # Store the q-values (Used in lambda-returns)
-        self.q_values_full = torch.zeros((self.timesteps, self.num_envs), device=self.device)               # Store the full q-value output (Used only in the visualization)
+        self.q_values_full = torch.zeros((self.timesteps, self.num_envs, self.num_actions), device=self.device)            # Store the full q-value output (Used only in the visualization)
         self.terminations = torch.zeros((self.timesteps, self.num_envs), device=self.device)                # 1 if the env terminated in this step (truncations excluded)
         self.dones = torch.zeros((self.timesteps, self.num_envs), device=self.device)                       # Store if the environment has reached a terminal state
+
+        self.rendered_obs = np.zeros((self.timesteps, self.num_envs, 400, 600, 3))                         # Store the rendered environment rgb arrays for visualization
 
     def decay_epsilon(self):
         """
@@ -126,7 +151,7 @@ class Vis_PQN:
             # Store the explored states and terminal states
             self.obs[env_step] = self.next_obs
             self.dones[env_step] = self.next_done
-            self.obs_rendered = self.next_obs_rendered
+            self.rendered_obs[env_step] = self.next_obs_rendered
 
             # Update epsilon for the epsilon greedy exploration
             self.decay_epsilon()
@@ -152,7 +177,7 @@ class Vis_PQN:
             # Execute the selected actions (Also get environment statistics via infos variable)
             next_obs, reward, terminations, truncations, _ = self.environment.step(action.to("cpu").numpy())
 
-            self.next_obs_rendered = self.environment.render()
+            self.next_obs_rendered = np.stack(self.environment.render())
 
             # Store rewards for the action
             self.rewards[env_step] = torch.as_tensor(reward, dtype=torch.float32, device=self.device)
@@ -170,7 +195,7 @@ class Vis_PQN:
             # Yield live results
             yield Exploration_Datablock(
                 self.obs[env_step].clone().to("cpu"),
-                self.obs_rendered,
+                self.rendered_obs[env_step],
                 current_q_values.clone().to("cpu"),
                 greedy_actions.clone().to("cpu"),
                 random_actions.clone().to("cpu"),
@@ -236,7 +261,7 @@ class Vis_PQN:
         """
         Sample from the explored paths and perform Q-Network updates. This is one contained loop that performs 
         updates based on the fixed results of the exploration. After this function the exploration will be renewed.
-        Results will be yielded in a Data_Exchange class
+        Results will be yielded in a TrainingEpoch_Datablock class and a TrainingIteration_Datablock class.
 
         In Paper: Algorithm 1 Line 11 - 16.
 
@@ -246,6 +271,7 @@ class Vis_PQN:
         """
         # Flatten all observations, actions, and returns to make batching easier
         batch_obs = self.obs.reshape((-1, self.network.num_obs))
+        batch_rendered_obs = self.rendered_obs.reshape(-1, 400, 600, 3)
         batch_actions = self.actions.flatten()
         batch_returns =  self.returns.flatten()
 
@@ -256,6 +282,16 @@ class Vis_PQN:
         for epoch in range(self.num_epochs):  # In Paper: Loop in Algorithm 1 Line 11
             # Shuffle the list of indices to get a random selection
             np.random.shuffle(element_indices)
+
+            # Yield live results
+            yield TrainingEpoch_Datablock(
+                batch_obs.clone().to("cpu"),
+                batch_rendered_obs,
+                batch_actions.clone().to("cpu"),
+                batch_returns.clone().to("cpu"),
+                element_indices,
+                epoch
+            )
             
             for minibatch_index in range(self.num_minibatches):  # In Paper: Loop in Algorithm 1 Line 12
                 # Select the indices of the batch of elements 
@@ -288,22 +324,21 @@ class Vis_PQN:
                 # Remove the gradients for next update
                 optimizer.zero_grad()
 
-                # Track the number of updates
-                self.num_updates += 1
-
-        # Yield last loss, last mean Q-values, and steps per second
-        self.full_runtime += (time.time() - self.start_time)
-        yield Data_Exchange(self.global_step, {
-            "states_per_second": self.global_step / self.full_runtime,
-            "mean_q_values": predicted_q_values_to_actions.mean().item(),
-            "mean_loss": loss.item()
-        })
+                # Yield live results
+                yield TrainingIteration_Datablock(
+                    batch_obs[minibatch_indices].clone().to("cpu"),
+                    batch_actions[minibatch_indices].clone().to("cpu"),
+                    batch_returns[minibatch_indices].clone().to("cpu"),
+                    predicted_q_values.clone().to("cpu"),
+                    predicted_q_values_to_actions.clone().to("cpu"),
+                    loss.item()
+                )
     
     def train(self):
         """
         Train the Q-Network with PQN until self.total_timesteps states have been explored in the environment(s).
-        This is a generator function that yields Exploration_Datablock, LambdaReturn_Datablock, or Training_Datablock classes 
-        with intermediate values from the training.
+        This is a generator function that yields Exploration_Datablock, LambdaReturn_Datablock, TrainingEpoch_Datablock, 
+        or Training_Datablock classes with intermediate values from the training.
 
         In Paper: Algorithm 1 Line 1 - 3, 9, and 17 - 18.
         (The other parts of the algorithm are handled by the functions above).
@@ -318,7 +353,7 @@ class Vis_PQN:
         # Reset the environment
         next_obs, _ = self.environment.reset()
         # Get an RGB image of the current states
-        next_obs_rendered = self.environment.render()
+        next_obs_rendered = np.stack(self.environment.render())
 
         # Running Variables
         self.global_step = 0  # Number of steps taken in the simulation
@@ -337,3 +372,11 @@ class Vis_PQN:
 
             # Train the Q-Network
             yield from self.train_one_episode(optimizer, scheduler)
+
+
+if __name__ == "__main__":
+    # Used for testing
+    vis_pqn = Vis_PQN(4, 10, 4, 4)
+
+    for index, result in enumerate(vis_pqn.train()):
+        print(f"{index}: {result}")

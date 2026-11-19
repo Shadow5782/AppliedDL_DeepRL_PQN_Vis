@@ -7,9 +7,16 @@ import time
 
 from dataclasses import dataclass
 
-from core.network import QNetwork, QNet_Hyperparams
-from core.memory_tracker import PeakMemoryTracker
-import core.env as env
+# Handle component imports relative to the execution context
+if not __name__ == "__main__":
+    from core.network import QNetwork, QNet_Hyperparams
+    from core.memory_tracker import PeakMemoryTracker
+    import core.env as env
+else:
+    from network import QNetwork, QNet_Hyperparams
+    from memory_tracker import PeakMemoryTracker
+    import env
+
 
 @dataclass
 class Data_Exchange:
@@ -70,14 +77,6 @@ class Live_PQN:
         self.timesteps = 0
         self.lambda_return = 0
         self.num_epochs = 0
-
-        # Storage Variables
-        self.obs = torch.zeros((self.timesteps, self.num_envs, self.network.num_obs), device=self.device)   # Store the observations
-        self.actions = torch.zeros((self.timesteps, self.num_envs), device=self.device)                     # Store the actions
-        self.rewards = torch.zeros((self.timesteps, self.num_envs), device=self.device)                     # Store the rewards
-        self.q_values = torch.zeros((self.timesteps, self.num_envs), device=self.device)                    # Store the q-values (Used in lambda-returns)
-        self.terminations = torch.zeros((self.timesteps, self.num_envs), device=self.device)                # 1 if the env terminated in this step (truncations excluded)
-        self.dones = torch.zeros((self.timesteps, self.num_envs), device=self.device)                       # Store if the environment has reached a terminal state
 
     def decay_epsilon(self):
         """
@@ -316,6 +315,14 @@ class Live_PQN:
         self.lambda_return = lambda_return
         self.num_epochs = num_epochs
 
+        # Storage Variables
+        self.obs = torch.zeros((self.timesteps, self.num_envs, self.network.num_obs), device=self.device)   # Store the observations
+        self.actions = torch.zeros((self.timesteps, self.num_envs), device=self.device)                     # Store the actions
+        self.rewards = torch.zeros((self.timesteps, self.num_envs), device=self.device)                     # Store the rewards
+        self.q_values = torch.zeros((self.timesteps, self.num_envs), device=self.device)                    # Store the q-values (Used in lambda-returns)
+        self.terminations = torch.zeros((self.timesteps, self.num_envs), device=self.device)                # 1 if the env terminated in this step (truncations excluded)
+        self.dones = torch.zeros((self.timesteps, self.num_envs), device=self.device)                       # Store if the environment has reached a terminal state
+
         # Prepare optimizer and learning rate scheduler
         optimizer = optim.RAdam(self.network.parameters(), self.learning_rate)
         optimizer.zero_grad()
@@ -376,3 +383,11 @@ class Live_PQN:
             "total_runtime": runtime,
             "number_of_updates": self.num_updates
         })
+
+
+if __name__ == "__main__":
+    # Used for testing
+    live_pqn = Live_PQN()
+
+    for index, result in enumerate(live_pqn.train(10, 0.9, 4)):
+        print(f"{index}: {result}")
