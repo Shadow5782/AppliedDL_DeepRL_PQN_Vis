@@ -5,7 +5,7 @@ USE_CUDA: True
 SEED: 0         # If set to 0, no seed is set
 ITERATE_SEED: true
 LOGGER: "disk"   # "tensorboard", "disk"
-NUM_RUNS: 3
+NUM_RUNS: 10
 
 TOTAL_TIMESTEPS: 100000
 BATCH_SIZE: 128

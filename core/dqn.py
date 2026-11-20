@@ -226,7 +226,7 @@ class DQN:
         # Update epsilon for the epsilon greedy exploration
         self.decay_epsilon()
         # Write epsilon to tensorboard if available
-        if writer is not None:
+        if writer is not None and isinstance(writer, SummaryWriter):
             writer.add_scalar("Train/Epsilon", self.epsilon, self.global_step)
 
         # Get random actions

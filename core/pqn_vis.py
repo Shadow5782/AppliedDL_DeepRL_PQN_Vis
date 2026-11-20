@@ -128,7 +128,7 @@ class Vis_PQN:
         self.terminations = torch.zeros((self.timesteps, self.num_envs), device=self.device)                # 1 if the env terminated in this step (truncations excluded)
         self.dones = torch.zeros((self.timesteps, self.num_envs), device=self.device)                       # Store if the environment has reached a terminal state
 
-        self.rendered_obs = np.zeros((self.timesteps, self.num_envs, 400, 600, 3))                         # Store the rendered environment rgb arrays for visualization
+        self.rendered_obs = np.zeros((self.timesteps, self.num_envs, 400, 600, 3), dtype=np.uint8)          # Store the rendered environment rgb arrays for visualization
 
     def decay_epsilon(self):
         """
@@ -236,7 +236,7 @@ class Vis_PQN:
                     current_q_values.clone().to("cpu"),
                     current_max_q_values.clone().to("cpu"),
                     self.lambda_return,
-                    self.returns[timestep]
+                    self.returns[timestep].clone().to("cpu")
                 )
 
             # Case: Next timestep has been explored -> Return was calculated in the previous run through this loop
@@ -254,7 +254,7 @@ class Vis_PQN:
                     self.q_values_full[timestep + 1].clone().to("cpu"),
                     self.q_values[timestep + 1].clone().to("cpu"),
                     self.lambda_return,
-                    self.returns[timestep]
+                    self.returns[timestep].clone().to("cpu")
                 )
 
     def train_one_episode(self, optimizer: optim.Optimizer, scheduler: optim.lr_scheduler.LRScheduler):

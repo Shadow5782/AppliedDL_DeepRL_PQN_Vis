@@ -37,10 +37,10 @@ class DataLogger:
         self.mean_loss.append([step, value])
 
     def track_test_mean_episode_length(self, value: float, step: int):
-        self.test_mean_episode_length.append([value, step])
+        self.test_mean_episode_length.append([step, value])
 
     def track_test_mean_episode_return(self, value: float, step: int):
-        self.test_mean_episode_return.append([value, step])
+        self.test_mean_episode_return.append([step, value])
 
     def track_max_memory_consumption(self, value: float):
         # Tracks memory consumption in MB
@@ -62,9 +62,9 @@ class DataLogger:
         # Translate lists to arrays
         self.states_per_second = np.array(self.states_per_second, dtype=np.float64)
         self.mean_q_values = np.array(self.mean_q_values, dtype=np.float64)
-        self.mean_loss = np.array(self.mean_q_values, dtype=np.float64)
-        self.test_mean_episode_length = np.array(self.mean_q_values, dtype=np.int64)
-        self.test_mean_episode_return = np.array(self.mean_q_values, dtype=np.float64)
+        self.mean_loss = np.array(self.mean_loss, dtype=np.float64)
+        self.test_mean_episode_length = np.array(self.test_mean_episode_length, dtype=np.float64)
+        self.test_mean_episode_return = np.array(self.test_mean_episode_return, dtype=np.float64)
 
         # Create one output dictionary
         output = {

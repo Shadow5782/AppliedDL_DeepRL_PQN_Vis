@@ -44,7 +44,7 @@ class Live_PQN:
     def __init__(self):
         # Global Hyperparameters 
         self.use_cuda = True
-        self.seed = 1234
+        self.seed = 1337
 
         # PQN Hyperparameters (Hardcoded)
         self.total_timesteps = 100000
@@ -68,6 +68,10 @@ class Live_PQN:
 
         # Other parameters
         self.device = torch.device("cuda") if torch.cuda.is_available() and self.use_cuda else torch.device("cpu")
+
+        # Fix the seed (Nicer reproducability of the live experiments)
+        torch.manual_seed(self.seed)
+        np.random.seed(self.seed)
         
         # Network, Environment
         self.environment, self.num_obs, self.num_actions = env.create_cartpole_env(self.num_envs)
