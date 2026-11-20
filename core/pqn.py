@@ -45,6 +45,7 @@ class PQN:
     - QNetwork network: Model class of the Q-Network.
     - VectorEnv environment: Gymnasium environment.
     - PQN_Hyperparams pqn_hyperparams: Dataclass with all PQN hyperparameters.
+    - int seed: Seed for the environments. Set to None if no seed should be used.
     - torch.device device: Device to use for training (CPU or CUDA).
 
     Outputs:
@@ -55,7 +56,7 @@ class PQN:
     - Implementation from the Paper: https://github.com/mttga/purejaxql/blob/main/purejaxql/pqn_craftax
     """
     
-    def __init__(self, network: QNetwork, environment: VectorEnv, pqn_hyperparams: PQN_Hyperparams, device: torch.device):
+    def __init__(self, network: QNetwork, environment: VectorEnv, pqn_hyperparams: PQN_Hyperparams, seed: int, device: torch.device):
         
         # Network, Environment
         self.network = network
@@ -79,6 +80,7 @@ class PQN:
         self.minibatch_size = (self.num_envs * self.timesteps) // self.num_minibatches
 
         # Other parameters
+        self.current_seed = seed
         self.device = device
 
         # Storage Variables
@@ -297,7 +299,7 @@ class PQN:
 
         # Prepare a new enviornment to run testing in (Don't disturb the training environment)
         test_environment, _, _ = env.create_cartpole_env(self.num_envs)
-        test_obs, _ = test_environment.reset()
+        test_obs, _ = test_environment.reset(seed=self.current_seed)
 
         # Loop until quota is reached
         while (test_done < test_quota).any():
@@ -360,8 +362,8 @@ class PQN:
             for logging the training (If None, no outputs are written).
         """
 
-        # Reset the environment
-        next_obs, _ = self.environment.reset()
+        # Reset the environment (Set seed for reproducability)
+        next_obs, _ = self.environment.reset(seed=self.current_seed)
 
         # Running Variables
         self.global_step = 0  # Number of steps taken in the simulation

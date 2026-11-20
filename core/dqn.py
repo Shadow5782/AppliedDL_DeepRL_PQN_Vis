@@ -150,6 +150,7 @@ class DQN:
     - QNetwork network: Model class of the Q-Network.
     - VectorEnv environment: Gymnasium environment.
     - DQN_Hyperparams dqn_hyperparams: Dataclass with all DQN hyperparameters.
+    - int seed: Seed for the environments. Set to None if no seed should be used.
     - torch.device device: Device to use for training (CPU or CUDA).
 
     Outputs:
@@ -159,7 +160,7 @@ class DQN:
     - CleanRL Implementation: https://github.com/vwxyzjn/cleanrl/blob/master/cleanrl/dqn.py
     """
 
-    def __init__(self, network: QNetwork, environment: VectorEnv, dqn_hyperparams: DQN_Hyperparams, device: torch.device):
+    def __init__(self, network: QNetwork, environment: VectorEnv, dqn_hyperparams: DQN_Hyperparams, seed: int, device: torch.device):
         # Network, Environment
         self.network = network
         self.environment = environment
@@ -195,6 +196,7 @@ class DQN:
             raise Exception("DQN parameter REPLAY_BUFFER_SIZE must be larger than BATCH_SIZE.")
 
         # Other parameters
+        self.current_seed = seed
         self.device = device
 
         # Prepare target network
@@ -360,7 +362,7 @@ class DQN:
 
         # Prepare a new enviornment to run testing in (Don't disturb the training environment)
         test_environment, _, _ = env.create_cartpole_env(self.num_envs)
-        test_obs, _ = test_environment.reset()
+        test_obs, _ = test_environment.reset(seed=self.current_seed)
 
         # Loop until quota is reached
         while (test_done < test_quota).any():
@@ -420,7 +422,7 @@ class DQN:
             for logging the training (If None, no outputs are written).
         """
         # Reset the environment
-        next_obs, _ = self.environment.reset()
+        next_obs, _ = self.environment.reset(seed=self.current_seed)
 
         # Running Variables
         self.global_step = 0  # Number of steps taken in the simulation

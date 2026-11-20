@@ -260,7 +260,7 @@ class Live_PQN:
 
         # Prepare a new enviornment to run testing in (Don't disturb the training environment)
         test_environment, _, _ = env.create_cartpole_env(self.num_envs)
-        test_obs, _ = test_environment.reset()
+        test_obs, _ = test_environment.reset(seed=self.seed)
 
         # Loop until quota is reached
         while (test_done < test_quota).any():
@@ -331,7 +331,14 @@ class Live_PQN:
         optimizer = optim.RAdam(self.network.parameters(), self.learning_rate)
         optimizer.zero_grad()
 
-        scheduler = optim.lr_scheduler.LinearLR(optimizer, start_factor=1.0, end_factor=1e-20 / self.learning_rate, total_iters=self.total_timesteps)
+        # Calcualte the number of updates for PQN
+        states_per_cycle = self.num_envs * self.timesteps
+        num_iterations = self.total_timesteps // states_per_cycle
+        if self.total_timesteps % states_per_cycle != 0:
+            num_iterations += 1     # If the number of states explored per cycle does not fit into the total number of timesteps one additional cycle is run
+        num_updates = num_iterations * self.num_epochs * self.num_minibatches
+        # Initialize LR scheduler based on the calcualted number of updates
+        scheduler = optim.lr_scheduler.LinearLR(optimizer, start_factor=1.0, end_factor=1e-20 / self.learning_rate, total_iters=num_updates)
 
         # Calculate minibatch size
         self.minibatch_size = (self.num_envs * self.timesteps) // self.num_minibatches
@@ -345,7 +352,7 @@ class Live_PQN:
         # Start memory tracking
         with PeakMemoryTracker(self.device) as tracker:
             # Reset the environment
-            next_obs, _ = self.environment.reset()
+            next_obs, _ = self.environment.reset(seed=self.seed)
 
             # Running Variables
             self.global_step = 0  # Number of steps taken in the simulation

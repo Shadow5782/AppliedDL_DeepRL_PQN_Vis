@@ -87,7 +87,7 @@ class Vis_PQN:
     def __init__(self, num_envs: int, timesteps: int, num_epochs: int, num_minibatches: int):
         # Global Hyperparameters 
         self.use_cuda = True
-        self.seed = 1234
+        self.seed = 1337
 
         # PQN Hyperparameters (Hardcoded)
         self.total_timesteps = 100000
@@ -348,10 +348,17 @@ class Vis_PQN:
         optimizer = optim.RAdam(self.network.parameters(), self.learning_rate)
         optimizer.zero_grad()
 
-        scheduler = optim.lr_scheduler.LinearLR(optimizer, start_factor=1.0, end_factor=1e-20 / self.learning_rate, total_iters=self.total_timesteps)
+        # Calcualte the number of updates for PQN
+        states_per_cycle = self.num_envs * self.timesteps
+        num_iterations = self.total_timesteps // states_per_cycle
+        if self.total_timesteps % states_per_cycle != 0:
+            num_iterations += 1     # If the number of states explored per cycle does not fit into the total number of timesteps one additional cycle is run
+        num_updates = num_iterations * self.num_epochs * self.num_minibatches
+        # Initialize LR scheduler based on the calcualted number of updates
+        scheduler = optim.lr_scheduler.LinearLR(optimizer, start_factor=1.0, end_factor=1e-20 / self.learning_rate, total_iters=num_updates)
 
         # Reset the environment
-        next_obs, _ = self.environment.reset()
+        next_obs, _ = self.environment.reset(seed=self.seed)
         # Get an RGB image of the current states
         next_obs_rendered = np.stack(self.environment.render())
 

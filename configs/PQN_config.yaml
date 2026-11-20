@@ -5,20 +5,20 @@ ALGORITHM: "PQN"
 #########################
 
 # Name of the run (folders will use this name)
-RUN_NAME: "Test"
+RUN_NAME: "Test 12"
 # If true and cuda is available, cuda is used for training and testing
 USE_CUDA: True
 # Fixed seed. If set to 0, a random seed is used.
-SEED: 0
+SEED: 1337
 # If true and NUM_RUNS is > 1, per run the fixed seed will be updated with +1
-ITERATE_SEED: true
+ITERATE_SEED: True
 # Select the logging of the run: 
 # "None" -> no logging is done
 # "tensorboard" -> Outputs are written to tensorboard
 # "disk" -> Outputs are written to disk with a custom datalogger (If NUM_RUNS is > 1, all runs will also be averaged and written to separate folder for the live visualization)
-LOGGER: "disk"
+LOGGER: "tensorboard"
 # Number of runs to do
-NUM_RUNS: 3
+NUM_RUNS: 1
 
 # Algorithm Configurations #
 ############################
@@ -26,22 +26,22 @@ NUM_RUNS: 3
 # Total number of states explored (Defines the length of training)
 TOTAL_TIMESTEPS: 100000
 # Number of epochs du run training per set of explored states
-NUM_EPOCHS: 4
+NUM_EPOCHS: 10
 # Number of minibatches to make per epoch
-NUM_MINIBATCHES: 16
+NUM_MINIBATCHES: 10
 
 # Number of environments to run in parallel
 NUM_ENVS: 32
 # Number of timesteps to explore each environment before a the model gets updated
-NUM_STEPS: 32
+NUM_STEPS: 256
 # Start value of epsilon for the epsilon-greedy exploration
 EPS_START: 1.0
 # End value of epsilon for the epsilon-greedy exploration
-EPS_FINISH: 0.05 
+EPS_FINISH: 0.2 
 # Decay rate of epsilon for the epsilon-greedy exploration (Epsilon will be EPS_FINISH after TOTAL_TIMESTEPS * EPS_DECAY steps)
-EPS_DECAY: 0.2
+EPS_DECAY: 0.7
 # Lambda value to use for calculating the lambda returns
-LAMBDA: 0.95
+LAMBDA: 0.65
 # Gamma value to use for calculating the discontinued returns
 GAMMA: 0.99
 # Start learning rate for the RAdam optimizer
@@ -59,7 +59,7 @@ WRITE_PER_ENV_STATISTICS: False
 # (Important: If LOGGER is "disk", this must be set to true)
 USE_TESTING: True
 # After how many episodes a test is run
-TEST_FREQUENCY: 5
+TEST_FREQUENCY: 1
 # Number of tests done (a test finishes if the environment terminates or truncates)
 NUM_TEST_EPISODES: 100
 

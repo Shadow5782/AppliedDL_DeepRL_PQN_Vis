@@ -5,20 +5,20 @@ ALGORITHM: "DQN"
 #########################
 
 # Name of the run (folders will use this name)
-RUN_NAME: "Test"
+RUN_NAME: "Test 3"
 # If true and cuda is available, cuda is used for training and testing
 USE_CUDA: True
 # Fixed seed. If set to 0, a random seed is used.
-SEED: 0
+SEED: 1337
 # If true and NUM_RUNS is > 1, per run the fixed seed will be updated with +1
-ITERATE_SEED: true
+ITERATE_SEED: True
 # Select the logging of the run: 
 # "None" -> no logging is done
 # "tensorboard" -> Outputs are written to tensorboard
 # "disk" -> Outputs are written to disk with a custom datalogger (If NUM_RUNS is > 1, all runs will also be averaged and written to separate folder for the live visualization)
-LOGGER: "disk"
+LOGGER: "tensorboard"
 # Number of runs to do
-NUM_RUNS: 10
+NUM_RUNS: 1
 
 # Algorithm Configurations #
 ############################
@@ -26,7 +26,7 @@ NUM_RUNS: 10
 # Total number of states explored (Defines the length of training)
 TOTAL_TIMESTEPS: 100000
 # Size of the batch sampled from the buffer for each update step
-BATCH_SIZE: 128
+BATCH_SIZE: 1024
 # Size of the replay buffer
 REPLAY_BUFFER_SIZE: 10000
 
@@ -45,11 +45,11 @@ EPS_START: 1.0
 # End value of epsilon for the epsilon-greedy exploration
 EPS_FINISH: 0.05
 # Decay rate of epsilon for the epsilon-greedy exploration (Epsilon will be EPS_FINISH after TOTAL_TIMESTEPS * EPS_DECAY steps)
-EPS_DECAY: 0.2
+EPS_DECAY: 0.5
 # Gamma value to use for calculating the discontinued returns
 GAMMA: 0.99
 # Start learning rate for the RAdam optimizer
-LEARNING_RATE: 0.0001
+LEARNING_RATE: 0.0005
 # Maximum norm of gradients during training
 MAX_GRADIENT_NORM: 10
 # If true and the LOGGER is "tensorboard", then also the results of each environment exploration are logged 
