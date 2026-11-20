@@ -1,3 +1,12 @@
+"""
+Run the training of PQN or DQN.
+
+    python main.py                      # Uses the default config file in the CONFIG_PATH variable.
+    python main.py --config <path>      # Select the path to the config file
+
+All the config files are explained in the files in /configs folder. Note that there are separate config 
+file layouts for PQN and DQN.
+"""
 import torch
 import torch.optim as optim
 from torch.utils.tensorboard import SummaryWriter
@@ -160,8 +169,8 @@ def training_main(config_path: str):
             writer.track_max_memory_consumption(tracker.peak_cpu_mb + tracker.peak_gpu_mb)
             writer.store_results(f"runs/{run_name}")
 
-    # If multiple runs are requested and the logger is the custom datalogger, average the results and store them in a separate folder
-    if config["NUM_RUNS"] > 1 and config["LOGGER"] == "disk":
+    # If the logger is the custom datalogger, average the results and store them in a separate folder
+    if config["LOGGER"] == "disk":
         os.makedirs(f"vis_data/{config['RUN_NAME']}", exist_ok=True)
         average_runs("runs", run_name_list, f"vis_data/{config['RUN_NAME']}")
         shutil.copy(CONFIG_PATH, f"vis_data/{config['RUN_NAME']}/{CONFIG_PATH.split('/')[-1]}")

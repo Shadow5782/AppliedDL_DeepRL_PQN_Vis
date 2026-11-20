@@ -48,7 +48,7 @@ class Live_PQN:
 
         # PQN Hyperparameters (Hardcoded)
         self.total_timesteps = 100000
-        self.num_minibatches = 4
+        self.num_minibatches = 16
 
         self.num_envs = 32
         self.epsilon_start = 1.0
