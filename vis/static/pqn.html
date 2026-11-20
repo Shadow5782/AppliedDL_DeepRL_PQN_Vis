@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>PQN Algorithm · PQN Visualization</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/pqn.css">
+  <script src="/static/vendor/katex/katex.min.js"></script>
+</head>
+<body class="page-pqn">
+  <header class="tabs">
+    <a class="tab active" href="/pqn">PQN Algorithm</a>
+    <a class="tab" href="/live">Live Training &amp; Results</a>
+  </header>
+
+  <main class="pqn">
+    <aside class="left">
+      <div class="intro">
+        <h1 id="title"></h1>
+        <p class="cite" id="cite"></p>
+      </div>
+      <div class="algo" id="algo">
+        <div class="algo-title" id="algo-title"></div>
+        <div class="algo-lines" id="algo-lines"></div>
+        <div class="algo-hl" id="algo-hl"></div>
+      </div>
+      <div class="explain">
+        <div class="explain-head"><span class="pill" id="stage-pill"></span><span id="explain-title"></span></div>
+        <div id="explain-text"></div>
+      </div>
+      <div class="controls">
+        <button class="btn btn-next" id="btn-next" title="Next step (→ / Space)"><span class="lbl">Next</span><span class="tri big"></span></button>
+        <button class="btn skip" id="btn-skip-episode" title="Timelapse until the next exploration phase">Skip Episode <span class="tri"></span></button>
+        <button class="btn skip" id="btn-skip-stage" title="Timelapse until the next stage">Skip Stage <span class="tri"></span></button>
+      </div>
+    </aside>
+
+    <section class="right" id="right">
+      <div class="net-area" id="net-area">
+        <div class="status" id="status"></div>
+        <div class="hyper" id="hyper"></div>
+      </div>
+      <div class="stages" id="stages">
+        <div class="stage" data-stage="explore"><div class="stage-tab"><span>Exploration</span></div><div class="stage-body"></div></div>
+        <div class="stage" data-stage="lambda"><div class="stage-tab"><span>λ-Return</span></div><div class="stage-body"></div></div>
+        <div class="stage" data-stage="train"><div class="stage-tab"><span>Training</span></div><div class="stage-body"></div></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="veil" id="veil"><div class="spinner"></div><div id="veil-text">Loading …</div></div>
+  <script type="module" src="/static/js/pqn/app.js"></script>
+</body>
+</html>

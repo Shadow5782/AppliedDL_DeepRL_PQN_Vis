@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Live Training &amp; Results · PQN Visualization</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/live.css">
+  <script src="/static/vendor/katex/katex.min.js"></script>
+</head>
+<body class="page-live">
+  <header class="tabs">
+    <a class="tab" href="/pqn">PQN Algorithm</a>
+    <a class="tab active" href="/live">Live Training &amp; Results</a>
+  </header>
+
+  <main class="live">
+    <aside class="hp">
+      <h2>PQN Hyperparameters</h2>
+      <p class="hint">Steps per exploration phase, λ of the λ-returns and the number of epochs per update phase. Everything else is preconfigured in <code>pqn_live.py</code>.</p>
+      <div class="sliders" id="sliders"></div>
+      <button class="btn btn-run" id="btn-run">Run Training</button>
+      <div class="train-status" id="train-status"></div>
+    </aside>
+
+    <section class="charts" id="charts"></section>
+
+    <aside class="runs">
+      <h2>Runs</h2>
+      <p class="hint">Select the runs to plot and pick their colors.</p>
+      <div class="run-list" id="run-list"></div>
+    </aside>
+  </main>
+
+  <div class="veil" id="veil"><div class="spinner"></div><div id="veil-text">Loading …</div></div>
+  <script type="module" src="/static/js/live/app.js"></script>
+</body>
+</html>
