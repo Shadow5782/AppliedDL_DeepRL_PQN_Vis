@@ -17,6 +17,7 @@ class DataLogger:
         self.states_per_second = []
         self.mean_q_values = []
         self.mean_loss = []
+        self.epsilons = []
 
         # Test States
         self.test_mean_episode_length = []
@@ -35,6 +36,9 @@ class DataLogger:
 
     def track_mean_loss(self, value: float, step: int):
         self.mean_loss.append([step, value])
+
+    def track_epsilons(self, value: float, step: float):
+        self.epsilons.append([step, value])
 
     def track_test_mean_episode_length(self, value: float, step: int):
         self.test_mean_episode_length.append([step, value])
@@ -63,6 +67,7 @@ class DataLogger:
         self.states_per_second = np.array(self.states_per_second, dtype=np.float64)
         self.mean_q_values = np.array(self.mean_q_values, dtype=np.float64)
         self.mean_loss = np.array(self.mean_loss, dtype=np.float64)
+        self.epsilons = np.array(self.epsilons, dtype=np.float64)
         self.test_mean_episode_length = np.array(self.test_mean_episode_length, dtype=np.float64)
         self.test_mean_episode_return = np.array(self.test_mean_episode_return, dtype=np.float64)
 
@@ -71,6 +76,7 @@ class DataLogger:
             "states_per_second": self.states_per_second,
             "mean_q_values": self.mean_q_values,
             "mean_loss": self.mean_loss,
+            "epsilons": self.epsilons,
             "test_mean_episode_length": self.test_mean_episode_length,
             "test_mean_episode_return": self.test_mean_episode_return,
             "max_memory_consumption": self.max_memory_consumption,
@@ -84,8 +90,8 @@ class DataLogger:
 
 def average_runs(path: str, run_names: list[str], output_path: str):
     """
-    Average the results of all runs listed in run_names. Since all runs are run with the 
-    same hyperparameters, they have logging readings at the same timesteps.
+    Average (and get the Standard Deviation of) the results of all runs listed in run_names. 
+    Since all runs are run with the same hyperparameters, they have logging readings at the same timesteps.
 
     Inputs:
     - str path: Path where all run folders are.
@@ -138,21 +144,37 @@ def average_runs(path: str, run_names: list[str], output_path: str):
     mean_test_mean_episode_length = np.stack([test_mean_episode_length_steps, np.stack(test_mean_episode_length).mean(axis=0)]).transpose()
     mean_test_mean_episode_return = np.stack([test_mean_episode_return_steps, np.stack(test_mean_episode_return).mean(axis=0)]).transpose()
 
+    # Get the Standard Deviation of the results and turn them back into (step, value) arrays
+    std_states_per_second = np.stack([states_per_second_steps, np.stack(states_per_second).std(axis=0)]).transpose()
+    std_mean_q_values = np.stack([mean_q_values_steps, np.stack(mean_q_values).std(axis=0)]).transpose()
+    std_mean_loss = np.stack([mean_loss_steps, np.stack(mean_loss).std(axis=0)]).transpose()
+    std_test_mean_episode_length = np.stack([test_mean_episode_length_steps, np.stack(test_mean_episode_length).std(axis=0)]).transpose()
+    std_test_mean_episode_return = np.stack([test_mean_episode_return_steps, np.stack(test_mean_episode_return).std(axis=0)]).transpose()
+
+    # Epsilons are the same for all runs
+    epsilons = logging_results["epsilons"]
+
     # Average the results
     mean_max_memory_consumption = np.array(max_memory_consumption).mean().item()
     mean_total_runtime = np.array(total_runtime).mean().item()
     mean_number_of_updates = np.array(number_of_updates).mean().item()
 
+    # Get the Standard Deviation of the results
+    std_max_memory_consumption = np.array(max_memory_consumption).std().item()
+    std_total_runtime = np.array(total_runtime).std().item()
+    std_number_of_updates = np.array(number_of_updates).std().item()
+
     # Create one output dictionary
     output = {
-        "states_per_second": mean_states_per_second,
-        "mean_q_values": mean_mean_q_values,
-        "mean_loss": mean_mean_loss,
-        "test_mean_episode_length": mean_test_mean_episode_length,
-        "test_mean_episode_return": mean_test_mean_episode_return,
-        "max_memory_consumption": mean_max_memory_consumption,
-        "total_runtime": mean_total_runtime,
-        "number_of_updates": mean_number_of_updates
+        "states_per_second": (mean_states_per_second, std_states_per_second),
+        "mean_q_values": (mean_mean_q_values, std_mean_q_values),
+        "mean_loss": (mean_mean_loss, std_mean_loss),
+        "epsilons": epsilons,
+        "test_mean_episode_length": (mean_test_mean_episode_length, std_test_mean_episode_length),
+        "test_mean_episode_return": (mean_test_mean_episode_return, std_test_mean_episode_return),
+        "max_memory_consumption": (mean_max_memory_consumption, std_max_memory_consumption),
+        "total_runtime": (mean_total_runtime, std_total_runtime),
+        "number_of_updates": (mean_number_of_updates, std_number_of_updates)
     }
 
     # Write output to disk

@@ -19,8 +19,9 @@
   <main class="live">
     <aside class="hp">
       <h2>PQN Hyperparameters</h2>
-      <p class="hint">Steps per exploration phase, λ of the λ-returns and the number of epochs per update phase. Everything else is preconfigured in <code>pqn_live.py</code>.</p>
+      <p class="hint">Steps per exploration phase, λ of the λ-returns, the number of epochs per update phase and whether the Q-network uses LayerNorm. Everything else is preconfigured in <code>pqn_live.py</code>.</p>
       <div class="sliders" id="sliders"></div>
+      <div class="switches" id="switches"></div>
       <button class="btn btn-run" id="btn-run">Run Training</button>
       <div class="train-status" id="train-status"></div>
     </aside>

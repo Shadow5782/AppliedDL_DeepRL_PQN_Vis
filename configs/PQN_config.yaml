@@ -5,7 +5,7 @@ ALGORITHM: "PQN"
 #########################
 
 # Name of the run (folders will use this name)
-RUN_NAME: "Test 12"
+RUN_NAME: "Test 17"
 # If true and cuda is available, cuda is used for training and testing
 USE_CUDA: True
 # Fixed seed. If set to 0, a random seed is used.
@@ -28,20 +28,20 @@ TOTAL_TIMESTEPS: 100000
 # Number of epochs du run training per set of explored states
 NUM_EPOCHS: 10
 # Number of minibatches to make per epoch
-NUM_MINIBATCHES: 10
+NUM_MINIBATCHES: 5
 
 # Number of environments to run in parallel
-NUM_ENVS: 32
+NUM_ENVS: 1
 # Number of timesteps to explore each environment before a the model gets updated
-NUM_STEPS: 256
+NUM_STEPS: 2048
 # Start value of epsilon for the epsilon-greedy exploration
 EPS_START: 1.0
 # End value of epsilon for the epsilon-greedy exploration
 EPS_FINISH: 0.2 
 # Decay rate of epsilon for the epsilon-greedy exploration (Epsilon will be EPS_FINISH after TOTAL_TIMESTEPS * EPS_DECAY steps)
-EPS_DECAY: 0.7
+EPS_DECAY: 1.0
 # Lambda value to use for calculating the lambda returns
-LAMBDA: 0.65
+LAMBDA: 0.95
 # Gamma value to use for calculating the discontinued returns
 GAMMA: 0.99
 # Start learning rate for the RAdam optimizer

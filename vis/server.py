@@ -45,6 +45,8 @@ def public_config():
         },
         "live": {
             "sliders": config.SLIDERS,
+            "switches": config.SWITCHES,
+            "std_opacity": config.STD_OPACITY,
             "palette": config.PALETTE,
             "poll_interval_ms": config.POLL_INTERVAL_MS,
         },

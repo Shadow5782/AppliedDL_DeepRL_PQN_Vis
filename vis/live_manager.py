@@ -16,36 +16,66 @@ import numpy as np
 from . import config
 from .live_worker import run_training
 
-SERIES_KEYS = ["test_mean_episode_length", "test_mean_episode_return", "states_per_second", "mean_q_values", "mean_loss"]
+SERIES_KEYS = ["test_mean_episode_length", "test_mean_episode_return", "states_per_second", "mean_q_values", "mean_loss",
+               "epsilons"]
 SCALAR_KEYS = ["max_memory_consumption", "total_runtime", "number_of_updates"]
 
 
+def _is_mean_std(value):
+    """average_runs() stores (mean, std) tuples, single runs store the plain value."""
+    return isinstance(value, tuple) and len(value) == 2
+
+
 def _series(value):
-    """(N, 2) [step, value] array -> [[step, value], ...] (robust against empty / malformed arrays)."""
+    """
+    (N, 2) [step, value] array                    -> ([[step, value], ...], None)
+    ((N, 2) mean array, (N, 2) std array) tuple   -> ([[step, mean], ...], [std, ...])
+    Robust against empty / malformed arrays.
+    """
+    std = None
+    if _is_mean_std(value):
+        value, std = value
     try:
         a = np.asarray(value, dtype=np.float64)
     except Exception:
-        return []
+        return [], None
     if a.ndim != 2 or a.shape[0] == 0 or a.shape[1] < 2:
-        return []
+        return [], None
     a = a[:, :2]
+    if std is not None:
+        try:
+            s = np.asarray(std, dtype=np.float64)
+            s = s[:, 1] if s.ndim == 2 and s.shape[1] >= 2 else s.reshape(-1)
+            if s.shape[0] != a.shape[0]:
+                raise ValueError("length mismatch")
+            a = np.concatenate([a, s[:, None]], axis=1)       # columns: step, mean, std
+        except Exception:
+            std = None
     # Files written by the old DataLogger stored the test metrics as [value, step]: the step column is the
     # monotonically increasing one, so swap the columns if only the second one is monotonic.
     if a.shape[0] > 2:
         mono0 = bool(np.all(np.diff(a[:, 0]) >= 0))
         mono1 = bool(np.all(np.diff(a[:, 1]) >= 0))
         if mono1 and not mono0:
-            a = a[:, ::-1]
+            a[:, :2] = a[:, 1::-1].copy()
     a = a[np.isfinite(a).all(axis=1)]
-    return np.round(a, 6).tolist()
+    a = np.round(a, 6)
+    if std is None:
+        return a[:, :2].tolist(), None
+    return a[:, :2].tolist(), a[:, 2].tolist()
 
 
 def _scalar(value):
-    try:
-        v = float(np.asarray(value).reshape(-1)[0])
-        return v if np.isfinite(v) else None
-    except Exception:
-        return None
+    """Plain number -> (value, None); (mean, std) tuple -> (mean, std)."""
+    def num(x):
+        try:
+            v = float(np.asarray(x).reshape(-1)[0])
+            return v if np.isfinite(v) else None
+        except Exception:
+            return None
+    if _is_mean_std(value):
+        return num(value[0]), num(value[1])
+    return num(value), None
 
 
 class LiveRun:
@@ -104,17 +134,29 @@ class LiveManager:
             try:
                 with open(path, "rb") as f:
                     raw = pickle.load(f)
+                series, series_std, scalars, scalars_std = {}, {}, {}, {}
+                for k in SERIES_KEYS:
+                    series[k], std = _series(raw.get(k, []))
+                    if std is not None:
+                        series_std[k] = std
+                for k in SCALAR_KEYS:
+                    scalars[k], std = _scalar(raw.get(k))
+                    if std is not None:
+                        scalars_std[k] = std
                 entry = {
                     "id": f"saved:{folder}",
                     "name": folder,
                     "kind": "saved",
                     "status": "done",
-                    "series": {k: _series(raw.get(k, [])) for k in SERIES_KEYS},
-                    "scalars": {k: _scalar(raw.get(k)) for k in SCALAR_KEYS},
+                    "series": series,
+                    "series_std": series_std,       # Only for averaged runs (average_runs)
+                    "scalars": scalars,
+                    "scalars_std": scalars_std,
                 }
             except Exception as exc:
                 entry = {"id": f"saved:{folder}", "name": folder, "kind": "saved", "status": "error",
-                         "error": f"Could not read {path}: {exc}", "series": {}, "scalars": {}}
+                         "error": f"Could not read {path}: {exc}", "series": {}, "scalars": {},
+                         "series_std": {}, "scalars_std": {}}
             self._saved_cache[folder] = (mtime, entry)
             result.append(entry)
         return result
@@ -140,6 +182,8 @@ class LiveManager:
                 value = float(params.get(key, spec["default"]))
                 value = min(max(value, spec["min"]), spec["max"])
                 clean[key] = int(round(value)) if key in ("timesteps", "num_epochs") else round(value, 6)
+            for key, spec in config.SWITCHES.items():
+                clean[key] = bool(params.get(key, spec["default"]))
             self.counter += 1
             name = config.LIVE_RUN_NAME.format(n=self.counter)
             run = LiveRun(f"live:{self.counter}", name, clean)

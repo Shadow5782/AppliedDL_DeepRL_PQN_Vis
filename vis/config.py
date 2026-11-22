@@ -128,9 +128,9 @@ TRAINING_FORMULA = r"\mathcal{L}(\phi) = \frac{1}{b} \sum_{(i,t) \in B} \left( R
 # =====================================================================================================================
 # Sliders of the configurable hyperparameters of Live_PQN.train(timesteps, lambda_return, num_epochs).
 SLIDERS = {
-    "timesteps":     {"label": "Steps",   "min": 1, "max": 64, "step": 1,    "default": 8},
-    "lambda_return": {"label": "λ",       "min": 0, "max": 1,  "step": 0.05, "default": 0.8},
-    "num_epochs":    {"label": "#Epochs", "min": 1, "max": 10, "step": 1,    "default": 3},
+    "timesteps":     {"label": "Steps",   "min": 1, "max": 64, "step": 1,    "default": 32},
+    "lambda_return": {"label": "λ",       "min": 0, "max": 1,  "step": 0.05, "default": 0.95},
+    "num_epochs":    {"label": "Epochs", "min": 1, "max": 20, "step": 1,    "default": 10},
 }
 
 # Colors selectable with the color bubbles of the run list.
@@ -146,6 +146,14 @@ PALETTE = [
     "#8C6D46",  # brown
     "#6B7280",  # gray
 ]
+
+# On/off switches of Live_PQN.train(..., use_layernorm), shown below the sliders.
+SWITCHES = {
+    "use_layernorm": {"label": "Layer Norm", "default": True},
+}
+
+# Opacity of the standard-deviation band (line plots) / bar (bar plots) of averaged precomputed runs.
+STD_OPACITY = 0.2
 
 LIVE_RUN_NAME = "PQN Run {n}"   # Display name of the runs started from the page ({n} counts up)
 VIS_DATA_DIR = "vis_data"       # Folder (relative to application_root) with precomputed runs: <run_name>/logging.pkl

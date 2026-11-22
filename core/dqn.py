@@ -227,9 +227,12 @@ class DQN:
         
         # Update epsilon for the epsilon greedy exploration
         self.decay_epsilon()
-        # Write epsilon to tensorboard if available
-        if writer is not None and isinstance(writer, SummaryWriter):
-            writer.add_scalar("Train/Epsilon", self.epsilon, self.global_step)
+        # Write epsilon to tensorboard or datalogger if available
+        if writer is not None:
+            if isinstance(writer, SummaryWriter):
+                writer.add_scalar("Train/Epsilon", self.epsilon, self.global_step)
+            elif isinstance(writer, DataLogger):
+                writer.track_epsilons(self.epsilon, self.global_step)
 
         # Get random actions
         random_actions = torch.randint(0, self.network.num_actions, (self.num_envs,), device=self.device)

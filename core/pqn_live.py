@@ -44,27 +44,26 @@ class Live_PQN:
     def __init__(self):
         # Global Hyperparameters 
         self.use_cuda = True
-        self.seed = 1337
+        self.seed = 1337  # Fixed seed for reproducability
 
-        # PQN Hyperparameters (Hardcoded)
+        # PQN Hyperparameters (Hardcoded, Based on PQN_config_vis.yaml)
         self.total_timesteps = 100000
-        self.num_minibatches = 16
+        self.num_minibatches = 5
 
-        self.num_envs = 32
+        self.num_envs = 64
         self.epsilon_start = 1.0
-        self.epsilon_end = 0.05
-        self.epsilon_decay = 0.2
+        self.epsilon_end = 0.2
+        self.epsilon_decay = 1.0
         self.gamma = 0.99
         self.learning_rate = 0.0003
         self.max_gradient_norm = 10
 
-        self.test_frequency = 5
+        self.test_frequency = 2
         self.num_test_episodes = 100
         
         self.hidden_size = 256
         self.num_layers = 2
         self.activations = "relu"
-        self.use_layernorm = True
 
         # Other parameters
         self.device = torch.device("cuda") if torch.cuda.is_available() and self.use_cuda else torch.device("cpu")
@@ -73,14 +72,14 @@ class Live_PQN:
         torch.manual_seed(self.seed)
         np.random.seed(self.seed)
         
-        # Network, Environment
+        # Environment
         self.environment, self.num_obs, self.num_actions = env.create_cartpole_env(self.num_envs)
-        self.network = QNetwork(QNet_Hyperparams(self.num_obs, self.num_actions, self.hidden_size, self.num_layers, self.activations, self.use_layernorm)).to(self.device)
 
         # PQN Hyperparameters (Changeable by visualization)
         self.timesteps = 0
         self.lambda_return = 0
         self.num_epochs = 0
+        self.use_layernorm = True
 
     def decay_epsilon(self):
         """
@@ -91,7 +90,7 @@ class Live_PQN:
 
     def rollout_observations(self):
         """
-        Explore the environment (In Parallel). Use epsilon-greedy policy (Off-Policy).
+        Explore the environment (In Parallel). Use epsilon-greedy policy (Off-Policy). Results will be yielded in a Data_Exchange class.
 
         In Paper: Algorithm 1 Line 4 - 8.
         """
@@ -139,6 +138,11 @@ class Live_PQN:
             self.next_obs = torch.as_tensor(next_obs, dtype=torch.float32, device=self.device)
             self.next_done = torch.as_tensor(next_done, dtype=torch.float32, device=self.device)
 
+            # Yield epsilons
+            yield Data_Exchange(self.global_step, {
+                "epsilons": self.epsilon
+            })
+
     def calculate_target_values(self):
         """
         Calculate the lambda-returns recursively. These will serve as the target values for the Q-Network.
@@ -175,7 +179,7 @@ class Live_PQN:
         """
         Sample from the explored paths and perform Q-Network updates. This is one contained loop that performs 
         updates based on the fixed results of the exploration. After this function the exploration will be renewed.
-        Results will be yielded in a Data_Exchange class
+        Results will be yielded in a Data_Exchange class.
 
         In Paper: Algorithm 1 Line 11 - 16.
 
@@ -301,7 +305,7 @@ class Live_PQN:
         # Set network back in train mode to prepare for next exploration iteration
         self.network.train()
     
-    def train(self, timesteps: int, lambda_return: float, num_epochs: int):
+    def train(self, timesteps: int, lambda_return: float, num_epochs: int, use_layernorm: bool):
         """
         Train the Q-Network with PQN until self.total_timesteps states have been explored in the environment(s).
         This is a generator function that yields Data_Exchange classes with intermediate results from the training.
@@ -313,19 +317,24 @@ class Live_PQN:
         - int timesteps: Configurable hyperparameter for number of steps to explore per environment.
         - float lambda_return: Configurable hyperparameter for calculating the lambda returns.
         - int num_epochs: Configurable hyperparameter for how many update loops should be done per exploration.
+        - bool use_layernorm: Configurable hyperparameter if the model should have layernorm.
         """
         # Set hyperparameters from input
         self.timesteps = timesteps
         self.lambda_return = lambda_return
         self.num_epochs = num_epochs
+        self.use_layernorm = use_layernorm
 
         # Storage Variables
-        self.obs = torch.zeros((self.timesteps, self.num_envs, self.network.num_obs), device=self.device)   # Store the observations
+        self.obs = torch.zeros((self.timesteps, self.num_envs, self.num_obs), device=self.device)   # Store the observations
         self.actions = torch.zeros((self.timesteps, self.num_envs), device=self.device)                     # Store the actions
         self.rewards = torch.zeros((self.timesteps, self.num_envs), device=self.device)                     # Store the rewards
         self.q_values = torch.zeros((self.timesteps, self.num_envs), device=self.device)                    # Store the q-values (Used in lambda-returns)
         self.terminations = torch.zeros((self.timesteps, self.num_envs), device=self.device)                # 1 if the env terminated in this step (truncations excluded)
         self.dones = torch.zeros((self.timesteps, self.num_envs), device=self.device)                       # Store if the environment has reached a terminal state
+
+        # Network
+        self.network = QNetwork(QNet_Hyperparams(self.num_obs, self.num_actions, self.hidden_size, self.num_layers, self.activations, self.use_layernorm)).to(self.device)
 
         # Prepare optimizer and learning rate scheduler
         optimizer = optim.RAdam(self.network.parameters(), self.learning_rate)
@@ -370,7 +379,7 @@ class Live_PQN:
                 self.start_time = time.time()
 
                 # Explore environment(s)
-                self.rollout_observations()
+                yield from self.rollout_observations()
 
                 # Calculte lambda returns
                 self.calculate_target_values()

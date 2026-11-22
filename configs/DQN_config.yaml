@@ -5,7 +5,7 @@ ALGORITHM: "DQN"
 #########################
 
 # Name of the run (folders will use this name)
-RUN_NAME: "Test 3"
+RUN_NAME: "Test 5"
 # If true and cuda is available, cuda is used for training and testing
 USE_CUDA: True
 # Fixed seed. If set to 0, a random seed is used.
@@ -31,9 +31,9 @@ BATCH_SIZE: 1024
 REPLAY_BUFFER_SIZE: 10000
 
 # Number of environments to run in parallel
-NUM_ENVS: 32
+NUM_ENVS: 1
 # How many states are explored before another update is done
-UPDATE_FREQUENCY: 32
+UPDATE_FREQUENCY: 64
 # Number of states explored before the training starts
 NUM_WARMUP_SAMPLES: 10000
 # After how many states explored the target network gets updated
@@ -45,7 +45,7 @@ EPS_START: 1.0
 # End value of epsilon for the epsilon-greedy exploration
 EPS_FINISH: 0.05
 # Decay rate of epsilon for the epsilon-greedy exploration (Epsilon will be EPS_FINISH after TOTAL_TIMESTEPS * EPS_DECAY steps)
-EPS_DECAY: 0.5
+EPS_DECAY: 0.2
 # Gamma value to use for calculating the discontinued returns
 GAMMA: 0.99
 # Start learning rate for the RAdam optimizer

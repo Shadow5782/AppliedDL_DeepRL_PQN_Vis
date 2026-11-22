@@ -7,6 +7,7 @@ const LINE_CHARTS = [
   ["test_mean_episode_return", "Test Mean Episode Return", ""],
   ["mean_loss", "Mean Loss", ""],
   ["mean_q_values", "Mean Q Values", ""],
+  ["epsilons", "Epsilon", "ε-greedy exploration rate"],
   ["states_per_second", "States per Second", ""],
 ];
 const BAR_CHARTS = [
@@ -79,6 +80,7 @@ class LiveApp {
     this.runs = new Map();
     this.params = {};
     this.buildSliders();
+    this.buildSwitches();
     this.buildCharts();
     $("#btn-run").addEventListener("click", () => this.start());
     document.addEventListener("click", (e) => { if (this.palette && !e.target.closest(".palette, .color-dot")) this.closePalette(); });
@@ -97,10 +99,30 @@ class LiveApp {
     }
   }
 
+  buildSwitches() {
+    const host = $("#switches");
+    const saved = storage("pqnvis.switches") || {};
+    for (const [key, spec] of Object.entries(this.cfg.switches || {})) {
+      this.params[key] = saved[key] !== undefined ? !!saved[key] : !!spec.default;
+      const sw = el("button", { class: `switch${this.params[key] ? " on" : ""}`, role: "switch", "aria-checked": String(this.params[key]) },
+        el("span", { class: "knob" }));
+      const state = el("span", { class: "switch-state", text: this.params[key] ? "on" : "off" });
+      sw.addEventListener("click", () => {
+        this.params[key] = !this.params[key];
+        sw.classList.toggle("on", this.params[key]);
+        sw.setAttribute("aria-checked", String(this.params[key]));
+        state.textContent = this.params[key] ? "on" : "off";
+        const all = storage("pqnvis.switches") || {}; all[key] = this.params[key]; storage("pqnvis.switches", all);
+      });
+      host.append(el("label", { class: "switch-row" }, el("span", { class: "switch-label", text: spec.label }), state, sw));
+    }
+  }
+
   buildCharts() {
     const host = $("#charts");
-    this.lineCharts = LINE_CHARTS.map(([key, title, unit]) => ({ key, chart: new LineChart(host, { title, unit }) }));
-    this.barCharts = BAR_CHARTS.map(([key, title, unit]) => ({ key, chart: new BarChart(host, { title, unit }) }));
+    const stdOpacity = this.cfg.std_opacity ?? 0.2;
+    this.lineCharts = LINE_CHARTS.map(([key, title, unit]) => ({ key, chart: new LineChart(host, { title, unit, stdOpacity }) }));
+    this.barCharts = BAR_CHARTS.map(([key, title, unit]) => ({ key, chart: new BarChart(host, { title, unit, stdOpacity }) }));
   }
 
   // ------------------------------------------------------------------------------------------------- runs
@@ -124,7 +146,10 @@ class LiveApp {
     for (const [id, r] of this.runs) if (r.kind === "saved" && !ids.has(id)) this.runs.delete(id);
     for (const r of data.saved) {
       const old = this.runs.get(r.id);
-      if (old) { old.series = r.series; old.scalars = r.scalars; old.error = r.error; old.status = r.status; } else this.addRun({ ...r });
+      if (old) {
+        Object.assign(old, { series: r.series, scalars: r.scalars, series_std: r.series_std, scalars_std: r.scalars_std, error: r.error, status: r.status });
+        for (const [k] of LINE_CHARTS) if (!old.series[k]) old.series[k] = [];
+      } else this.addRun({ ...r });
     }
     this.renderRuns(); this.refreshCharts();
     toast(`Found ${data.saved.length} saved run${data.saved.length === 1 ? "" : "s"} in vis_data`, "info", 2500);
@@ -135,7 +160,7 @@ class LiveApp {
     const used = new Set([...this.runs.values()].map((x) => x.color));
     const free = this.cfg.palette.find((c) => !used.has(c)) || this.cfg.palette[this.runs.size % this.cfg.palette.length];
     const run = {
-      series: {}, scalars: {}, cursor: 0, ...r,
+      series: {}, scalars: {}, series_std: {}, scalars_std: {}, cursor: 0, ...r,
       color: p.color || free,
       selected: p.selected !== undefined ? p.selected : true,
     };
@@ -176,8 +201,11 @@ class LiveApp {
 
   runItem(r) {
     const meta = [];
-    if (r.kind === "live" && r.params) meta.push(`Steps ${r.params.timesteps} · λ ${r.params.lambda_return} · ${r.params.num_epochs} ep.`);
-    if (r.kind === "saved") meta.push("precomputed");
+    if (r.kind === "live" && r.params) {
+      const ln = r.params.use_layernorm === undefined ? "" : ` · LN ${r.params.use_layernorm ? "on" : "off"}`;
+      meta.push(`Steps ${r.params.timesteps} · λ ${r.params.lambda_return} · ${r.params.num_epochs} ep.${ln}`);
+    }
+    if (r.kind === "saved") meta.push(Object.keys(r.series_std || {}).length || Object.keys(r.scalars_std || {}).length ? "precomputed · mean ± std" : "precomputed");
     const item = el("div", { class: `run${r.selected ? " on" : ""}`, "data-id": r.id },
       el("div", { class: "check", html: CHECK, title: "Show in the charts" }),
       el("div", { class: "run-main" },
@@ -237,10 +265,10 @@ class LiveApp {
       this._raf = null;
       const sel = [...this.runs.values()].filter((r) => r.selected);
       for (const { key, chart } of this.lineCharts) {
-        chart.setData(sel.map((r) => ({ id: r.id, name: r.name, color: r.color, points: r.series[key] || [] })));
+        chart.setData(sel.map((r) => ({ id: r.id, name: r.name, color: r.color, points: r.series[key] || [], std: (r.series_std || {})[key] || null })));
       }
       for (const { key, chart } of this.barCharts) {
-        chart.setData(sel.map((r) => ({ id: r.id, name: r.name, color: r.color, value: r.scalars ? r.scalars[key] : null })));
+        chart.setData(sel.map((r) => ({ id: r.id, name: r.name, color: r.color, value: r.scalars ? r.scalars[key] : null, std: (r.scalars_std || {})[key] ?? null })));
       }
     });
   }

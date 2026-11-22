@@ -25,7 +25,7 @@ def run_training(queue, root: str, params: dict, save_dir):
     Inputs:
     - multiprocessing.Queue queue: Channel to the server. Messages are tuples (kind, payload).
     - str root: application_root (so `core` can be imported).
-    - dict params: {"timesteps": int, "lambda_return": float, "num_epochs": int}
+    - dict params: {"timesteps": int, "lambda_return": float, "num_epochs": int, "use_layernorm": bool}
     - str | None save_dir: If given, the results are also stored as <save_dir>/logging.pkl via the DataLogger.
     """
     try:
@@ -49,7 +49,9 @@ def run_training(queue, root: str, params: dict, save_dir):
             from core.data_logger import DataLogger
             logger = DataLogger()
 
-        for result in pqn.train(int(params["timesteps"]), float(params["lambda_return"]), int(params["num_epochs"])):
+        train = pqn.train(int(params["timesteps"]), float(params["lambda_return"]), int(params["num_epochs"]),
+                          bool(params["use_layernorm"]))
+        for result in train:
             step = int(result.current_step)
             values = {key: _to_python(val) for key, val in result.results.items()}
             queue.put(("data", {"step": step, "results": values}))
