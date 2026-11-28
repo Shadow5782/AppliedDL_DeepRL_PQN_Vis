@@ -80,7 +80,7 @@ ALGORITHM_LINES = [
     (2, r"\textbf{for} \textit{number of epochs} \textbf{do}"),
     (3, r"\textbf{for} \textit{number of minibatches} \textbf{do}"),
     (4, r"draw minibatch $B$ of size $b \leq I \cdot T$ from $\{t-T, \ldots t-1\}$ and $\{0, \ldots I-1\}$"),
-    (4, r"$\phi \leftarrow \phi + \frac{\alpha_t}{2b} \nabla_\phi \sum_{i,t \in B} (R^{\lambda,i}_t - Q_\phi(x^i_t))^2$"),
+    (4, r"$\phi \leftarrow \phi - \frac{\alpha_t}{2b} \nabla_\phi \sum_{i,t \in B} (R^{\lambda,i}_t - Q_\phi(x^i_t))^2$"),
     (3, r"\textbf{end for}"),
     (2, r"\textbf{end for}"),
     (1, r"\textbf{end if}"),
