@@ -21,10 +21,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     xvfb \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy requirements.txt from the repo root and install Python packages 
-# (Remove the copied file after installation)
-COPY requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
+# Move files to docker container
+WORKDIR /app/
+COPY . .
+
+# Install Python packages 
+RUN pip install --no-cache-dir -r docker/requirements.txt
 
 # Use MuJoCo for Headless-Rendering (Requires libgl on the image -> Installed via apt-get install above)
 ENV MUJOCO_GL=egl

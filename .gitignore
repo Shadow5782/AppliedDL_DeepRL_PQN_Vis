@@ -222,5 +222,6 @@ __marimo__/
 
 # Custom
 .devcontainer
+docker/DevDockerfile
 runs
 vis_data

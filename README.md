@@ -17,7 +17,21 @@ https://openreview.net/forum?id=7IzeL0kflu, https://iclr.cc/virtual/2025/poster/
 
 ## Installation
 
-TODO
+First create the docker image with the following command. Run this from the root of this repository:
+
+```
+docker build -f docker/Dockerfile -t pqn_vis_img .
+```
+
+Then run the container with the command below.
+
+```
+docker run -it --rm -w /app --name pqn_vis -p 8000:8000 -p 6006:6006 pqn_vis_img bash
+```
+
+From here the commands specified below can be run. 
+
+**Important:** If you bind tensorboard or the web-visualization to other ports, the forwarded ports in the command above need to be changed.
 
 ## Usage
 
@@ -43,7 +57,7 @@ Different logging modalities are available and can be configured in the config-f
 | Mode | Explanation |
 |---|---|
 | "None" | No logging is performed. |
-| "tensorboard" | Logging results are written to a tensorboard-file in the */runs* directory. Use `tensorbard --logdir runs` in a separate terminal to host a tensorboard instance over `localhost:6006`, and view the results in your browser. |
+| "tensorboard" | Logging results are written to a tensorboard-file in the */runs* directory. Use `tensorbard --logdir runs --bind_all` in a separate terminal to host a tensorboard instance over `localhost:6006`, and view the results in your browser. |
 | "disk" | The results are logged in a pickle-file in the */runs* directory. The results of all runs configured for one exectuion of the script (See *NUM_RUNS* in the config-file) are then averaged and written in the */vis_data*-folder (Will be automatically created if missing). These results can then be loaded via the web-visualization.
 
 ### Visualization
