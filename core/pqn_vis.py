@@ -157,7 +157,7 @@ class Vis_PQN:
             self.decay_epsilon()
 
             # Get random actions
-            random_actions = torch.randint(0, self.network.num_actions, (self.num_envs,), device=self.device)
+            random_actions = torch.randint(0, self.network.num_actions, (self.num_envs,)).to(self.device)
 
             # Get Q-Values of the network (No gradients here, only exploration)
             with torch.no_grad():
@@ -169,7 +169,7 @@ class Vis_PQN:
             self.q_values_full[env_step] = current_q_values
 
             # Epsilon-greedy policy
-            explore_state = torch.rand((self.num_envs,), device=self.device) < self.epsilon
+            explore_state = torch.rand((self.num_envs,)).to(self.device) < self.epsilon
             action = torch.where(explore_state, random_actions, greedy_actions)
             # Store explored actions
             self.actions[env_step] = action

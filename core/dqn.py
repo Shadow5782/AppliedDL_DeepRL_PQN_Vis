@@ -129,7 +129,7 @@ class Replay_Buffer:
         - ReplayBufferSamples: Randomly sampled batch of state, action, reward, next state and terminal states pairs.
         """
         # Get area of the replay buffer that can be sampled and randomly pick elements for the batch
-        batch_inds = torch.randint(0, self.current_size, (batch_size,), device=self.device)
+        batch_inds = torch.randint(0, self.current_size, (batch_size,)).to(self.device)
 
         # Collect the selected elements from the replay buffer
         batch_observations = self.observations[batch_inds]
@@ -235,7 +235,7 @@ class DQN:
                 writer.track_epsilons(self.epsilon, self.global_step)
 
         # Get random actions
-        random_actions = torch.randint(0, self.network.num_actions, (self.num_envs,), device=self.device)
+        random_actions = torch.randint(0, self.network.num_actions, (self.num_envs,)).to(self.device)
 
         # Get Q-Values of the network (No gradients here, only exploration)
         with torch.no_grad():
@@ -244,7 +244,7 @@ class DQN:
         greedy_actions = torch.argmax(current_q_values, dim=1)
 
         # Epsilon-greedy policy
-        explore_state = torch.rand((self.num_envs,), device=self.device) < self.epsilon
+        explore_state = torch.rand((self.num_envs,)).to(self.device) < self.epsilon
         action = torch.where(explore_state, random_actions, greedy_actions)
 
         # Execute the selected actions (Also get environment statistics via infos variable)
