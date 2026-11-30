@@ -185,9 +185,4 @@ if __name__ == "__main__":
     # Get arguments from cli
     args = parser.parse_args()
     # Start function with config
-    # training_main(args.config)
-
-    training_main("configs/DQN_config_SingleEnvVis.yaml")
-    training_main("configs/DQN_config_Vis.yaml")
-    training_main("configs/PQN_config_SingleEnvVis.yaml")
-    training_main("configs/PQN_config_Vis.yaml")
+    training_main(args.config)
