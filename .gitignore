@@ -224,4 +224,3 @@ __marimo__/
 .devcontainer
 docker/DevDockerfile
 runs
-vis_data
