@@ -87,7 +87,7 @@ class Vis_PQN:
     def __init__(self, num_envs: int, timesteps: int, num_epochs: int, num_minibatches: int):
         # Global Hyperparameters 
         self.use_cuda = True
-        self.seed = 1337
+        self.seed = 1338
 
         # PQN Hyperparameters (Hardcoded)
         self.total_timesteps = 100000

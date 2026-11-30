@@ -25,8 +25,14 @@ docker build -f docker/Dockerfile -t pqn_vis_img .
 
 Then run the container with the command below.
 
+If you want to run only on CPU, use:
 ```
 docker run -it --rm -w /app --name pqn_vis -p 8000:8000 -p 6006:6006 pqn_vis_img bash
+```
+
+If you want to run with CUDA, use:
+```
+docker run -it --rm --gpus all -w /app --name pqn_vis -p 8000:8000 -p 6006:6006 pqn_vis_img bash
 ```
 
 From here the commands specified below can be run. 

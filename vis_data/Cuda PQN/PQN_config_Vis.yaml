@@ -9,7 +9,7 @@ RUN_NAME: "Cuda PQN"
 # If true and cuda is available, cuda is used for training and testing
 USE_CUDA: True
 # Fixed seed. If set to 0, a random seed is used.
-SEED: 1337
+SEED: 1338
 # If true and NUM_RUNS is > 1, per run the fixed seed will be updated with +1
 ITERATE_SEED: True
 # Select the logging of the run: 

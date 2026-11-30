@@ -44,7 +44,7 @@ class Live_PQN:
     def __init__(self):
         # Global Hyperparameters 
         self.use_cuda = True
-        self.seed = 1337  # Fixed seed for reproducability
+        self.seed = 1338  # Fixed seed for reproducability
 
         # PQN Hyperparameters (Hardcoded, Based on PQN_config_vis.yaml)
         self.total_timesteps = 100000
