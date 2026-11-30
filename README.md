@@ -27,15 +27,16 @@ Then run the container with the command below.
 
 If you want to run only on CPU, use:
 ```
-docker run -it --rm -w /app --name pqn_vis -p 8000:8000 -p 6006:6006 pqn_vis_img bash
+docker run -it -w /app --name pqn_vis -p 8000:8000 -p 6006:6006 pqn_vis_img bash
 ```
 
 If you want to run with CUDA, use:
 ```
-docker run -it --rm --gpus all -w /app --name pqn_vis -p 8000:8000 -p 6006:6006 pqn_vis_img bash
+docker run -it --gpus all -w /app --name pqn_vis -p 8000:8000 -p 6006:6006 pqn_vis_img bash
 ```
+Add the `--rm`-flag if the container should be non persistent.
 
-From here the commands specified below can be run. 
+From the bash in the container, the commands specified in section Usage can be run. 
 
 **Important:** If you bind tensorboard or the web-visualization to other ports, the forwarded ports in the command above need to be changed.
 
@@ -56,14 +57,14 @@ To run a training with a config-file, run the *main.py* file on the docker conta
 python main.py --config <path_to_config_file>
 ```
 
-The results of a training will be stored under the configured *RUN_NAME* in a folder */runs* created in the root directory of this repo. Also a copy of your config file will be stored here.
+The results of a training will be stored under the configured *RUN_NAME* in a folder */runs* created in the root directory of this repo. Also a copy of your config file will be stored there.
 
 Different logging modalities are available and can be configured in the config-file:
 
 | Mode | Explanation |
 |---|---|
 | "None" | No logging is performed. |
-| "tensorboard" | Logging results are written to a tensorboard-file in the */runs* directory. Use `tensorbard --logdir runs --bind_all` in a separate terminal to host a tensorboard instance over `localhost:6006`, and view the results in your browser. |
+| "tensorboard" | Logging results are written to a tensorboard-file in the */runs* directory. Use `tensorbard --logdir runs --bind_all` on the docker container to host a tensorboard instance accessible over `localhost:6006`, and view the results in your browser. |
 | "disk" | The results are logged in a pickle-file in the */runs* directory. The results of all runs configured for one exectuion of the script (See *NUM_RUNS* in the config-file) are then averaged and written in the */vis_data*-folder (Will be automatically created if missing). These results can then be loaded via the web-visualization.
 
 ### Visualization
