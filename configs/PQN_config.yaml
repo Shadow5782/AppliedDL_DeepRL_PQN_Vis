@@ -5,11 +5,11 @@ ALGORITHM: "PQN"
 #########################
 
 # Name of the run (folders will use this name)
-RUN_NAME: "Test 17"
+RUN_NAME: "PQN 1"
 # If true and cuda is available, cuda is used for training and testing
 USE_CUDA: True
 # Fixed seed. If set to 0, a random seed is used.
-SEED: 1337
+SEED: 1338
 # If true and NUM_RUNS is > 1, per run the fixed seed will be updated with +1
 ITERATE_SEED: True
 # Select the logging of the run: 
@@ -31,9 +31,9 @@ NUM_EPOCHS: 10
 NUM_MINIBATCHES: 5
 
 # Number of environments to run in parallel
-NUM_ENVS: 1
+NUM_ENVS: 64
 # Number of timesteps to explore each environment before a the model gets updated
-NUM_STEPS: 2048
+NUM_STEPS: 32
 # Start value of epsilon for the epsilon-greedy exploration
 EPS_START: 1.0
 # End value of epsilon for the epsilon-greedy exploration
@@ -59,7 +59,7 @@ WRITE_PER_ENV_STATISTICS: False
 # (Important: If LOGGER is "disk", this must be set to true)
 USE_TESTING: True
 # After how many episodes a test is run
-TEST_FREQUENCY: 1
+TEST_FREQUENCY: 2
 # Number of tests done (a test finishes if the environment terminates or truncates)
 NUM_TEST_EPISODES: 100
 
