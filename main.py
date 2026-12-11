@@ -27,7 +27,7 @@ from core.data_logger import DataLogger, average_runs
 from core.memory_tracker import PeakMemoryTracker
 
 # Default Config Path
-CONFIG_PATH = "configs/PQN_config_Vis.yaml" 
+CONFIG_PATH = "configs/PQN_config.yaml" 
 
 # Parser for cli arguments
 parser = argparse.ArgumentParser()
