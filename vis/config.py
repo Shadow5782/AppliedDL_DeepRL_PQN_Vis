@@ -68,19 +68,19 @@ CITATION = {
 ALGORITHM_TITLE = r"\textbf{Algorithm 1} PQN with $\lambda$-returns"
 ALGORITHM_LINES = [
     (0, r"$\phi \leftarrow$ initialise regularised $Q$-network parameters"),
-    (0, r"$s_0 \sim P_0,\ t \leftarrow 0$"),
+    (0, r"$s_1 \sim P_1,\ t \leftarrow 1$"),
     (0, r"\textbf{for} \textit{each episode} \textbf{do}"),
-    (1, r"\textbf{for} \textit{each} $i \in \{0, 1, \ldots I-1\}$ \textit{(in parallel)} \textbf{do}"),
-    (2, r"$a^i_t \sim \pi_{\mathrm{Explore}}(s^i_t)$, (e.g. $\epsilon$-greedy)"),
-    (2, r"$r^i_t \sim P_R(s^i_t, a^i_t)\ s^i_{t+1} \sim P_S(s^i_t, a^i_t)$,"),
+    (1, r"\textbf{for} \textit{each} $i \in \{1, 2, \ldots I\}$ \textit{(in parallel)} \textbf{do}"),
+    (2, r"$a_{i,t} \sim \pi_{\mathrm{Explore}}(s_{i,t})$, (e.g. $\epsilon$-greedy)"),
+    (2, r"$r_{i,t} \sim P_R(s_{i,t}, a_{i,t})\ s_{i,t+1} \sim P_S(s_{i,t}, a_{i,t}$,"),
     (2, r"$t \leftarrow t + 1$,"),
     (1, r"\textbf{end for}"),
-    (1, r"\textbf{if} $t \bmod T = 0$ \textbf{then}"),
-    (2, r"calculate $R^{\lambda,i}_{t-1}$ to $R^{\lambda,i}_{t-T}$,"),
+    (1, r"\textbf{if} $t \bmod T = 1$ \textbf{then}"),
+    (2, r"calculate $R^{\lambda}_{i,t-1}$ to $R^{\lambda}_{i,t-T}$,"),
     (2, r"\textbf{for} \textit{number of epochs} \textbf{do}"),
     (3, r"\textbf{for} \textit{number of minibatches} \textbf{do}"),
-    (4, r"draw minibatch $B$ of size $b \leq I \cdot T$ from $\{t-T, \ldots t-1\}$ and $\{0, \ldots I-1\}$"),
-    (4, r"$\phi \leftarrow \phi - \frac{\alpha_t}{2b} \nabla_\phi \sum_{i,t \in B} (R^{\lambda,i}_t - Q_\phi(x^i_t))^2$"),
+    (4, r"draw minibatch $B$ of size $b \leq I \cdot T$ from $\{t-T, \ldots t-1\}$ and $\{1, \ldots I\}$"),
+    (4, r"$\phi \leftarrow \phi - \frac{\alpha_t}{2b} \nabla_\phi \sum_{i,t \in B} (R^{\lambda}_{i,t} - Q_\phi(x_{i,t})^2$"),
     (3, r"\textbf{end for}"),
     (2, r"\textbf{end for}"),
     (1, r"\textbf{end if}"),
@@ -113,14 +113,14 @@ ALGORITHM_HIGHLIGHT = {
 
 # Formula shown at the bottom of the lambda-return stage (KaTeX display math).
 LAMBDA_FORMULA = (
-    r"R^{\lambda}_t = \begin{cases} "
-    r"r_t & \text{if } s_t \text{ is terminal} \\ "
-    r"\max_{a'} Q_\phi(s_T, a') & \text{if } t = T \\ "
-    r"r_t + \gamma \left[ \lambda R^{\lambda}_{t+1} + (1 - \lambda) \max_{a'} Q_\phi(s_{t+1}, a') \right] & \text{else}"
+    r"R^{\lambda}_{i,t} = \begin{cases} "
+    r"r_{i,t} & \text{if } s_{i,t} \text{ is terminal} \\ "
+    r"\max_{a'} Q_\phi(s_{i,T+1}, a') & \text{if } t = T + 1 \\ "
+    r"r_{i,t} + \gamma \left[ \lambda R^{\lambda}_{i,t+1} + (1 - \lambda) \max_{a'} Q_\phi(s_{i,t+1}, a') \right] & \text{else}"
     r" \end{cases}"
 )
 # Formula shown at the bottom of the training stage.
-TRAINING_FORMULA = r"\mathcal{L}(\phi) = \frac{1}{b} \sum_{(i,t) \in B} \left( R^{\lambda,i}_t - Q_\phi(s^i_t, a^i_t) \right)^2"
+TRAINING_FORMULA = r"\mathcal{L}(\phi) = \frac{1}{b} \sum_{(i,t) \in B} \left( R^{\lambda}_{i,t} - Q_\phi(s_{i,t}, a_{i,t}) \right)^2"
 
 
 # =====================================================================================================================
