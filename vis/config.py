@@ -72,7 +72,7 @@ ALGORITHM_LINES = [
     (0, r"\textbf{for} \textit{each episode} \textbf{do}"),
     (1, r"\textbf{for} \textit{each} $i \in \{1, 2, \ldots I\}$ \textit{(in parallel)} \textbf{do}"),
     (2, r"$a_{i,t} \sim \pi_{\mathrm{Explore}}(s_{i,t})$, (e.g. $\epsilon$-greedy)"),
-    (2, r"$r_{i,t} \sim P_R(s_{i,t}, a_{i,t})\ s_{i,t+1} \sim P_S(s_{i,t}, a_{i,t}$,"),
+    (2, r"$r_{i,t} \sim P_R(s_{i,t}, a_{i,t})\ s_{i,t+1} \sim P_S(s_{i,t}, a_{i,t})$,"),
     (2, r"$t \leftarrow t + 1$,"),
     (1, r"\textbf{end for}"),
     (1, r"\textbf{if} $t \bmod T = 1$ \textbf{then}"),
