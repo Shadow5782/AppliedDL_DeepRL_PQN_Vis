@@ -83,3 +83,7 @@ python launch_web_vis.py --port 8000
 But note that this port must also be forwarded during the creation of the docker container, otherwise the visualization is not accessible.
 
 In the visualiazation you can change between the two parts via the tabs in the header of the page.
+
+## Procomputed Runs
+
+The folder */vis_data* contains 8 precomputed runs for the visualization. These were computed with *main.py* and  the config-files present in each of the run-folders.
